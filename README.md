@@ -75,10 +75,6 @@ squircle-ify deck.pptx --corner 42 --all-rects   # everything, uniform 42% corne
 squircle-ify deck.pptx --layouts --masters        # reach into layouts and masters too
 ```
 
-*Not on PyPI yet. Until it is, replace `powerpoint-squircles` with
-`git+https://github.com/WeinbergMalte/powerpoint-squircles` in either command
-and `uvx` runs it from the repo.*
-
 Shapes inside groups are converted at any depth. Layouts and masters are only
 touched on request, since the placeholder frames on a master are usually plain
 rectangles that should stay that way. They are always counted in the report,
@@ -208,7 +204,7 @@ token in this repo; it needs a publisher registered on PyPI once, under
 
 ## Roadmap
 
-- [ ] Publish to PyPI (`pip install powerpoint-squircles`)
+- [x] Publish to PyPI (`pip install powerpoint-squircles`)
 - [ ] SVG/Figma export of the identical geometry, for cross-tool consistency
 
 ## License
