@@ -1,0 +1,45 @@
+version: "3"
+
+tasks:
+  install:
+    desc: Sync the environment with dev dependencies
+    cmds:
+      - uv sync
+
+  test:
+    desc: Run the test suite
+    cmds:
+      - uv run pytest
+
+  format:
+    desc: Format code and fix imports with ruff
+    cmds:
+      - uv run ruff format .
+      - uv run ruff check --fix .
+
+  lint:
+    desc: Check formatting and lint without modifying files
+    cmds:
+      - uv run ruff format --check .
+      - uv run ruff check .
+
+  check:
+    desc: Lint and test
+    deps: [lint, test]
+
+  demo:
+    desc: Convert a real deck and open it (DECK=path, ARGS=extra flags)
+    requires:
+      vars: [DECK]
+    cmds:
+      - uv run squircle-ify {{.DECK}} -o /tmp/squircle-demo.pptx --layouts {{.ARGS}}
+      - open /tmp/squircle-demo.pptx
+
+  figures:
+    desc: Regenerate everything in assets/ (figures + library deck)
+    cmds:
+      - uv run --group plot python scripts/make_figures.py
+
+  default:
+    cmds:
+      - task --list

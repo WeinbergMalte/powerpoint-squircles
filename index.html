@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squircles for PowerPoint</title>
+<meta name="description" content="Generate a curvature-continuous (G2) squircle as a native, editable PowerPoint shape. No add-in, no macro, no build step.">
+<style>
+  /* Theme follows the OS unless [data-theme] pins it. `color-scheme` drives
+     light-dark() below, and also themes the native range input for free.
+     Each token declares a plain light value first: browsers without
+     light-dark() drop the second declaration and keep the light palette
+     rather than rendering unstyled. */
+  :root {
+    color-scheme: light dark;
+
+    --bg: #ffffff;
+    --bg: light-dark(#ffffff, #0f1115);
+    --panel: #f6f7f9;
+    --panel: light-dark(#f6f7f9, #171a20);
+    --line: #e2e5ea;
+    --line: light-dark(#e2e5ea, #262b33);
+    --ink: #1a1d21;
+    --ink: light-dark(#1a1d21, #e8eaed);
+    --muted: #6b7280;
+    --muted: light-dark(#6b7280, #9aa3ae);
+    --accent: #1f6feb;
+    --accent: light-dark(#1f6feb, #4c8dff);
+    --accent-ink: #ffffff;
+    --accent-ink: light-dark(#ffffff, #0f1115);
+    --shape: #1f6feb;
+    --shape: light-dark(#1f6feb, #4c8dff);
+    --shape-muted: #b9c0cb;
+    --shape-muted: light-dark(#b9c0cb, #4a515c);
+
+    --radius: 10px;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 48px 24px 80px; }
+  header { margin-bottom: 36px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0; max-width: 60ch; }
+  .sub a, footer a { color: inherit; }
+
+  .stage {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 32px 28px;
+  }
+  .previews {
+    display: flex;
+    gap: 34px;
+    align-items: flex-start;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .previews figure { margin: 0; text-align: center; max-width: 100%; }
+  /* explicit width/height on the <svg> sets the intrinsic size; these let it
+     shrink inside a narrow viewport instead of overflowing */
+  .previews svg { display: block; max-width: 100%; height: auto; }
+  .pair { display: flex; gap: 14px; align-items: flex-end; }
+  .pair > div {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    min-width: 0;  /* flex items default to min-width:auto and refuse to shrink */
+  }
+  .shape-label {
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  .shape-label.is-squircle { color: var(--accent); font-weight: 600; }
+  .previews figcaption {
+    font-size: 12px; color: var(--muted); margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .controls { margin-top: 30px; }
+  .row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  label { font-weight: 600; font-size: 14px; }
+  output {
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 28px;
+  }
+  .hint { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+
+  .actions { display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    padding: 11px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  button:hover { filter: brightness(1.06); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .notes { margin-top: 34px; }
+  .notes h2 { font-size: 15px; margin: 0 0 8px; }
+  .notes p { margin: 0 0 14px; color: var(--muted); font-size: 14px; max-width: 70ch; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+  footer { margin-top: 44px; font-size: 13px; color: var(--muted); }
+  .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .head-row {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 20px; flex-wrap: wrap;
+  }
+  .theme { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; }
+  .theme button {
+    font: inherit; font-size: 12px; font-weight: 500;
+    padding: 4px 10px; border: 0; border-radius: 5px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .theme button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; }
+  .theme button:hover { color: var(--ink); filter: none; }
+</style>
+<script>
+  // Applied before first paint so a pinned theme doesn't flash the OS one.
+  try {
+    var m = localStorage.getItem("squircle-theme");
+    if (m === "light" || m === "dark") document.documentElement.setAttribute("data-theme", m);
+  } catch (e) { /* private mode: fall back to following the OS */ }
+</script>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="head-row">
+    <h1>Squircles for PowerPoint</h1>
+    <div class="theme" role="group" aria-label="Colour theme">
+      <button type="button" data-set-theme="auto" aria-pressed="true">Auto</button>
+      <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+  <p class="sub">
+    A curvature-continuous (G2) corner as a native PowerPoint shape. The adjustment
+    handle works, and the corners keep their shape when you resize. No add-in, no macro.
+  </p>
+</header>
+
+<div class="stage">
+  <div class="previews">
+    <figure>
+      <div class="pair">
+        <div>
+          <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+            <path id="path-square" fill="var(--shape)"></path>
+          </svg>
+          <span class="shape-label is-squircle">squircle</span>
+        </div>
+        <div>
+          <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+            <rect id="rect-square" width="132" height="132" fill="var(--shape-muted)"></rect>
+          </svg>
+          <span class="shape-label">rounded rectangle</span>
+        </div>
+      </div>
+      <figcaption>square</figcaption>
+    </figure>
+    <figure>
+      <div class="pair">
+        <div>
+          <svg width="210" height="132" viewBox="0 0 210 132" aria-hidden="true">
+            <path id="path-wide" fill="var(--shape)"></path>
+          </svg>
+          <span class="shape-label is-squircle">squircle</span>
+        </div>
+        <div>
+          <svg width="210" height="132" viewBox="0 0 210 132" aria-hidden="true">
+            <rect id="rect-wide" width="210" height="132" fill="var(--shape-muted)"></rect>
+          </svg>
+          <span class="shape-label">rounded rectangle</span>
+        </div>
+      </div>
+      <figcaption>stretched, same corner size</figcaption>
+    </figure>
+  </div>
+
+  <div class="controls">
+    <div class="row">
+      <label for="adj">Corner size</label>
+      <output id="adj-out" for="adj">40% of the shorter side</output>
+    </div>
+    <input type="range" id="adj" min="0" max="50" step="0.5" value="40"
+           aria-describedby="adj-hint">
+    <p class="hint" id="adj-hint">
+      The only setting. Everything else scales like any other PowerPoint shape.
+    </p>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="dl-pptx">Download .pptx</button>
+    <button id="copy-svg">Copy as SVG</button>
+    <button id="dl-svg">Download .svg</button>
+  </div>
+  <p class="live" role="status" aria-live="polite" id="status"></p>
+</div>
+
+<section class="notes">
+  <h2>Which one do I want?</h2>
+  <p>
+    <strong>The .pptx</strong>, in most cases. The shape arrives as a native
+    <code>custGeom</code> shape with a draggable yellow handle. Its corner size is
+    defined relative to the shorter side, so the corners keep their shape when you
+    stretch the box. Open the file, copy the shape and paste it into your deck or
+    template.
+  </p>
+  <p>
+    <strong>The SVG</strong> is there in case you would rather not open a downloaded
+    deck. Insert it, then use PowerPoint's <em>Convert to Shape</em>. It has a cost: the
+    result is a fixed freeform. The curve is the same, but the handle is gone and the
+    corners distort when you stretch it.
+  </p>
+  <h2>Why bother?</h2>
+  <p>
+    PowerPoint's rounded rectangle uses quarter-circle corners, so curvature jumps from
+    zero to 1/R at the point where the corner starts. Few people notice it consciously,
+    but next to a squircle the corners look slightly as if they had been attached
+    afterwards. A superellipse corner lets the curvature rise from zero instead. How
+    much this matters depends on the corner size: it is visible on large, deliberately
+    round shapes and hard to see on boxes with slightly softened corners.
+  </p>
+</section>
+
+<footer>
+  Geometry, source, and the curvature plots:
+  <a href="https://github.com/WeinbergMalte/powerpoint-squircles">github.com/WeinbergMalte/powerpoint-squircles</a>
+  · MIT. This page has no dependencies and no build step. View source if you are curious.
+</footer>
+
+</div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ geometry
+   Control offsets as fractions of the corner radius R, kept identical to
+   src/powerpoint_squircles/geometry.py. C2 and CM are forced by the
+   constraints; only C1 is fitted. tests/test_web_generator.py pins these
+   against the Python source. */
+const A1 = 43593, A2 = 68179, AM = 84090;
+const ATR = 29289;  // text-rect inset, roundRect's own 1-cos(pi/4)
+const MAX_ADJ = 50000;
+
+const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
+/** The <a:custGeom> PowerPoint evaluates. Corner size lives in guide formulas
+ *  over `ss` (the shorter side), which is what survives a non-uniform resize. */
+function custGeom(adj, withNs) {
+  adj = Math.max(0, Math.min(Math.round(adj), MAX_ADJ));
+  const gd = [
+    ["a", "pin 0 adj 50000"],
+    ["R", "*/ ss a 100000"],
+    ["c1", `*/ R ${A1} 100000`],
+    ["c2", `*/ R ${A2} 100000`],
+    ["cM", `*/ R ${AM} 100000`],
+    ["xR", "+- r 0 R"],
+    ["xRc1", "+- xR c1 0"], ["xRc2", "+- xR c2 0"], ["xRcM", "+- xR cM 0"],
+    ["xLc1", "+- R 0 c1"], ["xLc2", "+- R 0 c2"], ["xLcM", "+- R 0 cM"],
+    ["yTc1", "+- R 0 c1"], ["yTc2", "+- R 0 c2"], ["yTcM", "+- R 0 cM"],
+    ["yB", "+- b 0 R"],
+    ["yBc1", "+- yB c1 0"], ["yBc2", "+- yB c2 0"], ["yBcM", "+- yB cM 0"],
+    ["il", `*/ R ${ATR} 100000`], ["ir", "+- r 0 il"], ["ib", "+- b 0 il"],
+  ];
+  const pt = (x, y) => `<a:pt x="${x}" y="${y}"/>`;
+  const cub = (a, b, c) => `<a:cubicBezTo>${pt(...a)}${pt(...b)}${pt(...c)}</a:cubicBezTo>`;
+  const path = [
+    `<a:moveTo>${pt("R", "t")}</a:moveTo>`,
+    `<a:lnTo>${pt("xR", "t")}</a:lnTo>`,
+    cub(["xRc1", "t"], ["xRc2", "t"], ["xRcM", "yTcM"]),
+    cub(["r", "yTc2"], ["r", "yTc1"], ["r", "R"]),
+    `<a:lnTo>${pt("r", "yB")}</a:lnTo>`,
+    cub(["r", "yBc1"], ["r", "yBc2"], ["xRcM", "yBcM"]),
+    cub(["xRc2", "b"], ["xRc1", "b"], ["xR", "b"]),
+    `<a:lnTo>${pt("R", "b")}</a:lnTo>`,
+    cub(["xLc1", "b"], ["xLc2", "b"], ["xLcM", "yBcM"]),
+    cub(["l", "yBc2"], ["l", "yBc1"], ["l", "yB"]),
+    `<a:lnTo>${pt("l", "R")}</a:lnTo>`,
+    cub(["l", "yTc1"], ["l", "yTc2"], ["xLcM", "yTcM"]),
+    cub(["xLc2", "t"], ["xLc1", "t"], ["R", "t"]),
+    "<a:close/>",
+  ].join("");
+  return (
+    `<a:custGeom${withNs ? ` xmlns:a="${NS_A}"` : ""}>` +
+    `<a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst>` +
+    `<a:gdLst>${gd.map(([n, f]) => `<a:gd name="${n}" fmla="${f}"/>`).join("")}</a:gdLst>` +
+    `<a:ahLst><a:ahXY gdRefX="adj" minX="0" maxX="50000">` +
+    `<a:pos x="R" y="t"/></a:ahXY></a:ahLst>` +
+    `<a:rect l="il" t="il" r="ir" b="ib"/>` +
+    `<a:pathLst><a:path>${path}</a:path></a:pathLst>` +
+    `</a:custGeom>`
+  );
+}
+
+/** Corner radius in px for a w x h box -- the same `ss`-relative rule the
+ *  DrawingML guides use. Shared by the squircle path and the plain rounded
+ *  rectangle drawn beside it, so the comparison is always at equal radius. */
+function cornerRadius(w, h, adj) {
+  return Math.min(w, h) * Math.max(0, Math.min(adj, MAX_ADJ)) / 100000;
+}
+
+/** The same curve as an SVG path, evaluated at a concrete w/h. Mirrors the
+ *  guide formulas above so the preview is the shape, not an approximation. */
+function svgPath(w, h, adj) {
+  const R = cornerRadius(w, h, adj);
+  const c1 = R * A1 / 1e5, c2 = R * A2 / 1e5, cM = R * AM / 1e5;
+  const l = 0, t = 0, r = w, b = h;
+  const xR = r - R, yB = b - R;
+  const n = (v) => Math.round(v * 1000) / 1000;
+  const C = (x1, y1, x2, y2, x3, y3) =>
+    `C${n(x1)},${n(y1)} ${n(x2)},${n(y2)} ${n(x3)},${n(y3)}`;
+  return [
+    `M${n(R)},${n(t)}`,
+    `L${n(xR)},${n(t)}`,
+    C(xR + c1, t, xR + c2, t, xR + cM, t + R - cM),
+    C(r, R - c2, r, R - c1, r, R),
+    `L${n(r)},${n(yB)}`,
+    C(r, yB + c1, r, yB + c2, xR + cM, yB + cM),
+    C(xR + c2, b, xR + c1, b, xR, b),
+    `L${n(R)},${n(b)}`,
+    C(R - c1, b, R - c2, b, R - cM, yB + cM),
+    C(l, yB + c2, l, yB + c1, l, yB),
+    `L${n(l)},${n(R)}`,
+    C(l, R - c1, l, R - c2, R - cM, R - cM),
+    C(R - c2, t, R - c1, t, R, t),
+    "Z",
+  ].join(" ");
+}
+
+function svgDocument(w, h, adj, fill) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" ` +
+    `viewBox="0 0 ${w} ${h}"><path d="${svgPath(w, h, adj)}" fill="${fill}"/></svg>`;
+}
+
+/* ----------------------------------------------------------------- OOXML
+   The smallest package PowerPoint will open: 11 parts, ~11 KB. */
+const XD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const PR = "http://schemas.openxmlformats.org/package/2006/relationships";
+const NSDECL =
+  `xmlns:a="${NS_A}" xmlns:r="${RT}" ` +
+  `xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"`;
+
+const EMPTY_TREE =
+  `<p:cSld><p:spTree>` +
+  `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+  `<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/>` +
+  `<a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>` +
+  `</p:spTree></p:cSld>`;
+
+const CLRMAP =
+  `bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" ` +
+  `accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" ` +
+  `hlink="hlink" folHlink="folHlink"`;
+
+function themeXml() {
+  const solid = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+  const lns = [6350, 12700, 19050].map((w) =>
+    `<a:ln w="${w}" cap="flat" cmpd="sng" algn="ctr">${solid}` +
+    `<a:prstDash val="solid"/></a:ln>`).join("");
+  const fx = "<a:effectStyle><a:effectLst/></a:effectStyle>".repeat(3);
+  const clr = (n, v) => `<a:${n}><a:srgbClr val="${v}"/></a:${n}>`;
+  return `${XD}
+<a:theme xmlns:a="${NS_A}" name="Squircle"><a:themeElements>
+<a:clrScheme name="Squircle">
+<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+<a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+${clr("dk2", "44546A")}${clr("lt2", "E7E6E6")}
+${clr("accent1", "1F6FEB")}${clr("accent2", "ED7D31")}${clr("accent3", "A5A5A5")}
+${clr("accent4", "FFC000")}${clr("accent5", "5B9BD5")}${clr("accent6", "70AD47")}
+${clr("hlink", "0563C1")}${clr("folHlink", "954F72")}
+</a:clrScheme>
+<a:fontScheme name="Squircle">
+<a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+<a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+</a:fontScheme>
+<a:fmtScheme name="Squircle">
+<a:fillStyleLst>${solid}${solid}${solid}</a:fillStyleLst>
+<a:lnStyleLst>${lns}</a:lnStyleLst>
+<a:effectStyleLst>${fx}</a:effectStyleLst>
+<a:bgFillStyleLst>${solid}${solid}${solid}</a:bgFillStyleLst>
+</a:fmtScheme>
+</a:themeElements></a:theme>`;
+}
+
+const INK_HEX = "1A1D21", MUTED_HEX = "6B7280";
+const SQUIRCLE_HEX = "1F6FEB", ROUNDRECT_HEX = "B9C0CB";
+
+function xmlEscape(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** A shape carrying explicit geometry XML and a flat fill, no text. Keeping
+ *  the shapes text-free means copying one into a deck brings only the shape. */
+function shapeSp(id, name, x, y, cx, cy, geom, fillHex) {
+  return (
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEscape(name)}"/>` +
+    `<p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    geom +
+    `<a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>` +
+    `<a:ln><a:noFill/></a:ln></p:spPr>` +
+    `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody>` +
+    `</p:sp>`
+  );
+}
+
+/** PowerPoint's own rounded rectangle preset.
+ *
+ *  roundRect derives its radius as R = ss * adj / 100000 -- the same rule the
+ *  squircle's guides use -- so one adj value puts both corners at an identical
+ *  radius. That equality is what makes the side-by-side honest, and it means
+ *  PowerPoint itself draws the comparison rather than us drawing both. */
+function roundRectGeom(adj) {
+  const a = Math.max(0, Math.min(Math.round(adj), MAX_ADJ));
+  return `<a:prstGeom prst="roundRect"><a:avLst>` +
+    `<a:gd name="adj" fmla="val ${a}"/></a:avLst></a:prstGeom>`;
+}
+
+/** A borderless text box. `paras` is [[{t, sz, b, color}, ...], ...]. */
+function textSp(id, name, x, y, cx, cy, paras, align = "l") {
+  const runs = (rs) => rs.map((r) =>
+    `<a:r><a:rPr lang="en-US" sz="${r.sz || 1200}"${r.b ? ' b="1"' : ""} dirty="0">` +
+    `<a:solidFill><a:srgbClr val="${r.color || INK_HEX}"/></a:solidFill></a:rPr>` +
+    `<a:t>${xmlEscape(r.t)}</a:t></a:r>`).join("");
+  const body = paras.map((rs) =>
+    `<a:p><a:pPr algn="${align}"/>${runs(rs)}</a:p>`).join("");
+  return (
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEscape(name)}"/>` +
+    `<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
+    // lIns/rIns default to 0.1", which would inset the text relative to the
+    // shapes it labels; zero them so text and shape edges line up
+    `<p:txBody><a:bodyPr wrap="square" rtlCol="0" lIns="0" rIns="0"><a:noAutofit/></a:bodyPr>` +
+    `<a:lstStyle/>${body}</p:txBody></p:sp>`
+  );
+}
+
+/** The comparison slide: both shapes at both aspect ratios, drawn by
+ *  PowerPoint itself, with enough text that the file explains itself. */
+function slideShapes(adj) {
+  const pct = (adj / 1000).toFixed(adj % 1000 ? 1 : 0);
+  const X0 = 905256, SQ = 1828800, WIDE = 2743200, H = 1828800;
+  const GAP_IN = 274320, GAP_OUT = 685800;
+  const SHAPES_Y = 2331720;
+  const SPAN = 10378440;   // X0 .. right edge of the last shape
+
+  const boxes = [
+    [X0, SQ, "squircle"],
+    [X0 + SQ + GAP_IN, SQ, "roundrect"],
+    [X0 + SQ + GAP_IN + SQ + GAP_OUT, WIDE, "squircle"],
+    [X0 + SQ + GAP_IN + SQ + GAP_OUT + WIDE + GAP_IN, WIDE, "roundrect"],
+  ];
+
+  const out = [];
+  let id = 2;
+
+  out.push(textSp(id++, "Title", X0, 548640, SPAN, 461665, [[
+    { t: "Squircle vs. PowerPoint's rounded rectangle", sz: 2400, b: true },
+  ]]));
+  out.push(textSp(id++, "Subtitle", X0, 1051560, SPAN, 350520, [[
+    { t: `Both corners are ${pct}% of the shorter side: same corner size, different curvature.`,
+      sz: 1400, color: MUTED_HEX },
+  ]]));
+
+  for (const [x, w, kind] of boxes) {
+    const isSquircle = kind === "squircle";
+    out.push(shapeSp(
+      id++,
+      isSquircle ? "Squircle" : "Rounded rectangle",
+      x, SHAPES_Y, w, H,
+      isSquircle ? custGeom(adj, false) : roundRectGeom(adj),
+      isSquircle ? SQUIRCLE_HEX : ROUNDRECT_HEX,
+    ));
+    out.push(textSp(
+      id++, "Label", x, SHAPES_Y + H + 45720, w, 274320,
+      [[{ t: isSquircle ? "squircle" : "rounded rectangle",
+          sz: 1100, b: isSquircle,
+          color: isSquircle ? SQUIRCLE_HEX : MUTED_HEX }]],
+      "ctr",
+    ));
+  }
+
+  // generous height: three wrapping paragraphs, and noAutofit lets text spill
+  // rather than shrink, so the box must not be the thing that decides layout
+  out.push(textSp(id++, "Notes", X0, 5029200, SPAN, 1371600, [
+    [{ t: "Copy any squircle into your deck. Drag the yellow diamond to change the corner "
+       + "size. Stretch it and the corners keep their shape.", sz: 1200, color: INK_HEX }],
+    [{ t: "The grey shapes are PowerPoint's own roundRect at the same adjustment value. "
+       + "Your copy of PowerPoint draws both, so you can check the difference yourself.",
+       sz: 1200, color: MUTED_HEX }],
+    [{ t: "github.com/WeinbergMalte/powerpoint-squircles", sz: 1100, color: MUTED_HEX }],
+  ]));
+
+  return out.join("");
+}
+
+function pptxParts(adj) {
+  const cx = 12192000, cy = 6858000;      // 16:9 slide, in EMU
+  const rel = (id, type, target) =>
+    `<Relationship Id="${id}" Type="${RT}/${type}" Target="${target}"/>`;
+  const rels = (...items) =>
+    `${XD}\n<Relationships xmlns="${PR}">${items.join("")}</Relationships>`;
+  const ov = (part, type) =>
+    `<Override PartName="${part}" ContentType="application/vnd.openxmlformats-` +
+    `officedocument.${type}+xml"/>`;
+
+  const shape = slideShapes(adj);
+
+  return {
+    "[Content_Types].xml": `${XD}
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+${ov("/ppt/presentation.xml", "presentationml.presentation.main")}
+${ov("/ppt/slideMasters/slideMaster1.xml", "presentationml.slideMaster")}
+${ov("/ppt/slideLayouts/slideLayout1.xml", "presentationml.slideLayout")}
+${ov("/ppt/slides/slide1.xml", "presentationml.slide")}
+${ov("/ppt/theme/theme1.xml", "theme")}
+</Types>`,
+
+    "_rels/.rels": rels(rel("rId1", "officeDocument", "ppt/presentation.xml")),
+
+    "ppt/presentation.xml": `${XD}
+<p:presentation ${NSDECL}>
+<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst>
+<p:sldSz cx="${cx}" cy="${cy}"/><p:notesSz cx="6858000" cy="9144000"/>
+<p:defaultTextStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr></p:defaultTextStyle>
+</p:presentation>`,
+
+    "ppt/_rels/presentation.xml.rels": rels(
+      rel("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
+      rel("rId2", "slide", "slides/slide1.xml"),
+      rel("rId3", "theme", "theme/theme1.xml"),
+    ),
+
+    "ppt/slideMasters/slideMaster1.xml": `${XD}
+<p:sldMaster ${NSDECL}>${EMPTY_TREE}<p:clrMap ${CLRMAP}/>
+<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>`,
+
+    "ppt/slideMasters/_rels/slideMaster1.xml.rels": rels(
+      rel("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"),
+      rel("rId2", "theme", "../theme/theme1.xml"),
+    ),
+
+    "ppt/slideLayouts/slideLayout1.xml": `${XD}
+<p:sldLayout ${NSDECL} type="blank" preserve="1">${EMPTY_TREE}
+<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`,
+
+    "ppt/slideLayouts/_rels/slideLayout1.xml.rels": rels(
+      rel("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")),
+
+    "ppt/slides/slide1.xml": `${XD}
+<p:sld ${NSDECL}><p:cSld><p:spTree>
+<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+${shape}
+</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
+
+    "ppt/slides/_rels/slide1.xml.rels": rels(
+      rel("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")),
+
+    "ppt/theme/theme1.xml": themeXml(),
+  };
+}
+
+/* -------------------------------------------------------------- ZIP writer
+   A .pptx is an OPC package, and OPC permits *stored* (uncompressed) entries.
+   That removes the need for any compression library: no dependency, no CDN,
+   no build step. A one-slide deck is ~11 KB either way. */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function zipStored(files) {
+  const enc = new TextEncoder();
+  const entries = Object.entries(files).map(([name, text]) => {
+    const nameBytes = enc.encode(name);
+    const data = enc.encode(text);
+    return { nameBytes, data, crc: crc32(data) };
+  });
+
+  const LFH = 30, CDH = 46, EOCD = 22;
+  let size = EOCD;
+  for (const e of entries) {
+    size += LFH + e.nameBytes.length + e.data.length;
+    size += CDH + e.nameBytes.length;
+  }
+
+  const buf = new ArrayBuffer(size);
+  const view = new DataView(buf);
+  const out = new Uint8Array(buf);
+  let p = 0;
+  const u16 = (v) => { view.setUint16(p, v, true); p += 2; };
+  const u32 = (v) => { view.setUint32(p, v, true); p += 4; };
+  const raw = (b) => { out.set(b, p); p += b.length; };
+
+  for (const e of entries) {
+    e.offset = p;
+    u32(0x04034b50);
+    u16(20);          // version needed
+    u16(0x0800);      // UTF-8 filenames
+    u16(0);           // method 0 = stored
+    u16(0); u16(0x21);// time, date (1980-01-01, deterministic output)
+    u32(e.crc);
+    u32(e.data.length); u32(e.data.length);
+    u16(e.nameBytes.length); u16(0);
+    raw(e.nameBytes);
+    raw(e.data);
+  }
+
+  const cdStart = p;
+  for (const e of entries) {
+    u32(0x02014b50);
+    u16(20); u16(20);
+    u16(0x0800); u16(0);
+    u16(0); u16(0x21);
+    u32(e.crc);
+    u32(e.data.length); u32(e.data.length);
+    u16(e.nameBytes.length); u16(0); u16(0);
+    u16(0); u16(0); u32(0);
+    u32(e.offset);
+    raw(e.nameBytes);
+  }
+
+  const cdSize = p - cdStart;  // must be captured before the EOCD advances p
+  u32(0x06054b50);
+  u16(0); u16(0);
+  u16(entries.length); u16(entries.length);
+  u32(cdSize); u32(cdStart);
+  u16(0);
+
+  return new Blob([buf], {
+    type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  });
+}
+
+/* ------------------------------------------------------------------- UI */
+const $ = (id) => document.getElementById(id);
+const slider = $("adj");
+const statusEl = $("status");
+
+const adjValue = () => Math.round(parseFloat(slider.value) * 1000);
+
+function say(msg) {
+  statusEl.textContent = msg;
+}
+
+// preview boxes: [width, height, squircle path id, rounded-rect id]
+const PREVIEWS = [
+  [132, 132, "path-square", "rect-square"],
+  [210, 132, "path-wide", "rect-wide"],
+];
+
+function render() {
+  const adj = adjValue();
+  for (const [w, h, pathId, rectId] of PREVIEWS) {
+    $(pathId).setAttribute("d", svgPath(w, h, adj));
+    // SVG's own rounded rect *is* the circular-arc corner we're contrasting with
+    const r = cornerRadius(w, h, adj);
+    $(rectId).setAttribute("rx", r);
+    $(rectId).setAttribute("ry", r);
+  }
+  $("adj-out").textContent = `${(adj / 1000).toFixed(1)}% of the shorter side`;
+}
+
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function pct() {
+  return (adjValue() / 1000).toFixed(0);
+}
+
+/* ----------------------------------------------------------------- theme
+   "auto" removes the attribute and lets `color-scheme: light dark` follow the
+   OS; light/dark pin it. The head script applies the stored choice earlier. */
+const THEME_KEY = "squircle-theme";
+
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === "dark" || mode === "light") root.setAttribute("data-theme", mode);
+  else root.removeAttribute("data-theme");
+  for (const b of document.querySelectorAll("[data-set-theme]")) {
+    b.setAttribute("aria-pressed", String(b.dataset.setTheme === mode));
+  }
+}
+
+function storedTheme() {
+  try {
+    const m = localStorage.getItem(THEME_KEY);
+    return m === "light" || m === "dark" ? m : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+for (const b of document.querySelectorAll("[data-set-theme]")) {
+  b.addEventListener("click", () => {
+    const mode = b.dataset.setTheme;
+    applyTheme(mode);
+    try {
+      if (mode === "auto") localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, mode);
+    } catch { /* private mode: the choice just won't persist */ }
+  });
+}
+
+applyTheme(storedTheme());
+
+slider.addEventListener("input", render);
+
+$("dl-pptx").addEventListener("click", () => {
+  saveBlob(zipStored(pptxParts(adjValue())), `squircle-${pct()}.pptx`);
+  say("Downloaded .pptx");
+});
+
+$("dl-svg").addEventListener("click", () => {
+  const svg = svgDocument(350, 250, adjValue(), "#1F6FEB");
+  saveBlob(new Blob([svg], { type: "image/svg+xml" }), `squircle-${pct()}.svg`);
+  say("Downloaded .svg");
+});
+
+$("copy-svg").addEventListener("click", async () => {
+  const svg = svgDocument(350, 250, adjValue(), "#1F6FEB");
+  try {
+    await navigator.clipboard.writeText(svg);
+    say("SVG copied to clipboard");
+  } catch {
+    say("Clipboard blocked. Use Download .svg instead.");
+  }
+});
+
+render();
+</script>
+</body>
+</html>

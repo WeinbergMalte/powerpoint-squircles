@@ -1,0 +1,100 @@
+<!-- Squircle geometry for PowerPoint DrawingML (the canonical primitive).
+     Arc-free: 2 cubic Beziers per corner fit to a true n=4 superellipse,
+     joining the straight edges at zero curvature (G2). adj = corner size
+     as 1/1000 % of the shorter side (40000 = 40%, max 50000); resize-stable.
+     Paste in place of <a:prstGeom .../> inside a shape's <p:spPr>. -->
+<a:custGeom xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <a:avLst>
+    <a:gd name="adj" fmla="val 40000"/>
+  </a:avLst>
+  <a:gdLst>
+    <a:gd name="a" fmla="pin 0 adj 50000"/>
+    <a:gd name="R" fmla="*/ ss a 100000"/>
+    <a:gd name="c1" fmla="*/ R 43593 100000"/>
+    <a:gd name="c2" fmla="*/ R 68179 100000"/>
+    <a:gd name="cM" fmla="*/ R 84090 100000"/>
+    <a:gd name="xR" fmla="+- r 0 R"/>
+    <a:gd name="xRc1" fmla="+- xR c1 0"/>
+    <a:gd name="xRc2" fmla="+- xR c2 0"/>
+    <a:gd name="xRcM" fmla="+- xR cM 0"/>
+    <a:gd name="xLc1" fmla="+- R 0 c1"/>
+    <a:gd name="xLc2" fmla="+- R 0 c2"/>
+    <a:gd name="xLcM" fmla="+- R 0 cM"/>
+    <a:gd name="yTc1" fmla="+- R 0 c1"/>
+    <a:gd name="yTc2" fmla="+- R 0 c2"/>
+    <a:gd name="yTcM" fmla="+- R 0 cM"/>
+    <a:gd name="yB" fmla="+- b 0 R"/>
+    <a:gd name="yBc1" fmla="+- yB c1 0"/>
+    <a:gd name="yBc2" fmla="+- yB c2 0"/>
+    <a:gd name="yBcM" fmla="+- yB cM 0"/>
+    <a:gd name="il" fmla="*/ R 29289 100000"/>
+    <a:gd name="ir" fmla="+- r 0 il"/>
+    <a:gd name="ib" fmla="+- b 0 il"/>
+  </a:gdLst>
+  <a:ahLst>
+    <a:ahXY gdRefX="adj" minX="0" maxX="50000">
+      <a:pos x="R" y="t"/>
+    </a:ahXY>
+  </a:ahLst>
+  <a:rect l="il" t="il" r="ir" b="ib"/>
+  <a:pathLst>
+    <a:path>
+      <a:moveTo>
+        <a:pt x="R" y="t"/>
+      </a:moveTo>
+      <a:lnTo>
+        <a:pt x="xR" y="t"/>
+      </a:lnTo>
+      <a:cubicBezTo>
+        <a:pt x="xRc1" y="t"/>
+        <a:pt x="xRc2" y="t"/>
+        <a:pt x="xRcM" y="yTcM"/>
+      </a:cubicBezTo>
+      <a:cubicBezTo>
+        <a:pt x="r" y="yTc2"/>
+        <a:pt x="r" y="yTc1"/>
+        <a:pt x="r" y="R"/>
+      </a:cubicBezTo>
+      <a:lnTo>
+        <a:pt x="r" y="yB"/>
+      </a:lnTo>
+      <a:cubicBezTo>
+        <a:pt x="r" y="yBc1"/>
+        <a:pt x="r" y="yBc2"/>
+        <a:pt x="xRcM" y="yBcM"/>
+      </a:cubicBezTo>
+      <a:cubicBezTo>
+        <a:pt x="xRc2" y="b"/>
+        <a:pt x="xRc1" y="b"/>
+        <a:pt x="xR" y="b"/>
+      </a:cubicBezTo>
+      <a:lnTo>
+        <a:pt x="R" y="b"/>
+      </a:lnTo>
+      <a:cubicBezTo>
+        <a:pt x="xLc1" y="b"/>
+        <a:pt x="xLc2" y="b"/>
+        <a:pt x="xLcM" y="yBcM"/>
+      </a:cubicBezTo>
+      <a:cubicBezTo>
+        <a:pt x="l" y="yBc2"/>
+        <a:pt x="l" y="yBc1"/>
+        <a:pt x="l" y="yB"/>
+      </a:cubicBezTo>
+      <a:lnTo>
+        <a:pt x="l" y="R"/>
+      </a:lnTo>
+      <a:cubicBezTo>
+        <a:pt x="l" y="yTc1"/>
+        <a:pt x="l" y="yTc2"/>
+        <a:pt x="xLcM" y="yTcM"/>
+      </a:cubicBezTo>
+      <a:cubicBezTo>
+        <a:pt x="xLc2" y="t"/>
+        <a:pt x="xLc1" y="t"/>
+        <a:pt x="R" y="t"/>
+      </a:cubicBezTo>
+      <a:close/>
+    </a:path>
+  </a:pathLst>
+</a:custGeom>
