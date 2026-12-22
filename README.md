@@ -185,28 +185,6 @@ quoted above, against `src/powerpoint_squircles/geometry.py`, so changing a
 constant in one place fails the suite until the others follow. Details in
 [`AGENTS.md`](AGENTS.md).
 
-### Publishing
-
-Releases go out on a tag (`git tag v0.1.0 && git push origin v0.1.0`) via
-[`.github/workflows/release.yml`](.github/workflows/release.yml), which checks
-the tag against `__version__`, re-runs the suite, builds, publishes, and cuts a
-GitHub release. Authentication is PyPI Trusted Publishing, so there is no API
-token in this repo; it needs a publisher registered on PyPI once, under
-*Your projects → Publishing*, with these values:
-
-| field | value |
-|---|---|
-| PyPI project name | `powerpoint-squircles` |
-| owner | `WeinbergMalte` |
-| repository | `powerpoint-squircles` |
-| workflow | `release.yml` |
-| environment | `pypi` |
-
-## Roadmap
-
-- [x] Publish to PyPI (`pip install powerpoint-squircles`)
-- [ ] SVG/Figma export of the identical geometry, for cross-tool consistency
-
 ## License
 
 MIT. The constants and the XML are small enough to embed in your own project.
