@@ -21,7 +21,7 @@ import zipfile
 import pytest
 from lxml import etree
 
-from powerpoint_squircles.geometry import DEFAULT_ADJ, custgeom
+from powerpoint_squircles.geometry import DEFAULT_ADJ, KINDS, PRESET_DEFAULTS, custgeom
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 INDEX = REPO / "index.html"
@@ -91,6 +91,52 @@ def test_js_custgeom_matches_python(adj, tmp_path):
     assert _norm(json.loads(out)) == _norm(custgeom(adj))
 
 
+@pytest.mark.parametrize("adjs", [(0, 25000), (40000, 0), (99999, 16667)])
+@pytest.mark.parametrize("kind", [k for k in KINDS if len(PRESET_DEFAULTS[k]) == 2])
+def test_js_custgeom_matches_python_for_two_corner_sizes(kind, adjs, tmp_path):
+    a1, a2 = adjs
+    out = _run_node(
+        f'\nconsole.log(JSON.stringify(custGeom({a1}, true, "{kind}", {a2})));', tmp_path
+    )
+    assert _norm(json.loads(out)) == _norm(custgeom(a1, kind, a2))
+
+
+def test_js_custgeom_matches_python_for_one_rounded_corner(tmp_path):
+    out = _run_node('\nconsole.log(JSON.stringify(custGeom(40000, true, "round1Rect")));', tmp_path)
+    assert _norm(json.loads(out)) == _norm(custgeom(40000, "round1Rect"))
+
+
+def test_second_slide_has_every_mixed_shape_and_its_mirror(tmp_path):
+    pptx = pytest.importorskip("pptx")
+    from powerpoint_squircles.geometry import NS
+
+    _run_node(
+        """
+const fs = await import("node:fs");
+fs.writeFileSync("out.pptx", Buffer.from(await zipStored(pptxParts(42000)).arrayBuffer()));
+""",
+        tmp_path,
+    )
+    found = [
+        (s.name, _norm(etree.tostring(cg).decode()), s._element.spPr.find(f"{{{NS}}}xfrm"))
+        for s in pptx.Presentation(str(tmp_path / "out.pptx")).slides[1].shapes
+        if (cg := s._element.spPr.find(f"{{{NS}}}custGeom")) is not None
+    ]
+    want = [
+        ("round1Rect", 42000, None, None),
+        ("round2SameRect", 42000, 0, None),
+        ("round2DiagRect", 42000, 0, None),
+        ("snipRoundRect", 42000, 16667, None),
+        ("round1Rect", 42000, None, "1"),
+        ("round2SameRect", 0, 42000, None),
+        ("round2DiagRect", 0, 42000, None),
+        ("snipRoundRect", 42000, 16667, "1"),
+    ]
+    assert [(name, xml, xfrm.get("flipH")) for name, xml, xfrm in found] == [
+        (f"Squircle ({k})", _norm(custgeom(a1, k, a2)), flip) for k, a1, a2, flip in want
+    ]
+
+
 def test_js_clamps_adj_like_python(tmp_path):
     out = _run_node(
         "\nconsole.log(JSON.stringify([custGeom(-5, true), custGeom(99999, true)]));", tmp_path
@@ -139,7 +185,7 @@ fs.writeFileSync("out.pptx", Buffer.from(await zipStored(pptxParts(42000)).array
     )
 
     prs = pptx.Presentation(str(tmp_path / "out.pptx"))
-    assert len(prs.slides) == 1
+    assert len(prs.slides) == 2
     shapes = prs.slides[0].shapes
 
     from powerpoint_squircles.geometry import NS

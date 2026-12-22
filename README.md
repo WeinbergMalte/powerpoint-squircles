@@ -47,6 +47,10 @@ Both are drawn by your copy of PowerPoint, so you don't have to take a
 screenshot's word for the difference. Copy a squircle into your own deck and
 the handle comes along.
 
+A second slide has the shapes that round only some of their corners, as
+PowerPoint's own presets do: one corner, two on the same side, two on the
+diagonal, and one rounded next to one snipped, each with its mirror image.
+
 There is also a **Copy as SVG** button, in case you would rather not open a
 downloaded file. It has a cost: PowerPoint's *Convert to Shape* turns an SVG
 into a fixed freeform. The curve is the same, but the handle is gone and the
@@ -56,7 +60,7 @@ The page is a single static HTML file with no dependencies and no build step.
 It doesn't even need a zip library, because an OPC package may store its
 entries uncompressed. View source if you are curious.
 
-The same deck is checked in as
+A similar deck, with the same shapes at a few corner sizes, is checked in as
 [`assets/squircle_library.pptx`](assets/squircle_library.pptx), for offline use
 or for keeping in a template.
 
@@ -72,10 +76,23 @@ To install `squircle-ify` and use the other flags:
 
 ```bash
 uv tool install powerpoint-squircles
-squircle-ify deck.pptx                            # every rounded rectangle -> squircle (radius preserved)
+squircle-ify deck.pptx                            # every rounded shape -> squircle (radius preserved)
 squircle-ify deck.pptx --corner 42 --all-rects   # everything, uniform 42% corners
 squircle-ify deck.pptx --layouts --masters        # reach into layouts and masters too
 ```
+
+Each shape becomes the squircle with the same corners:
+
+| PowerPoint's preset | what it becomes |
+|---|---|
+| Rounded, and the flowchart's *Alternate Process* | four squircle corners |
+| Round Single Corner | one, three stay hard |
+| Round Same Side Corner | two on one side, each side keeps its own size |
+| Round Diagonal Corner | two on the diagonal, each pair keeps its own size |
+| Snip and Round Single Corner | one, the snip and the hard corners stay |
+
+Rotation, flips and text boxes are untouched, connectors stay attached, and
+`--corner` leaves hard corners hard. Speech bubbles are not converted.
 
 Shapes inside groups are converted at any depth. Layouts and masters are only
 touched on request, since the placeholder frames on a master are usually plain
@@ -102,7 +119,7 @@ prs = Presentation()
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 box = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), Inches(1), Inches(3), Inches(2))
 set_squircle(box, adj=42000)      # one shape...
-squircle_ify(prs)                 # ...or every roundRect in the deck
+squircle_ify(prs)                 # ...or every rounded shape in the deck
 prs.save("out.pptx")
 ```
 

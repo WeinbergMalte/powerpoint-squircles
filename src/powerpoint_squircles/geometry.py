@@ -27,8 +27,135 @@ _ATR = 29289
 DEFAULT_ADJ = 40000  # corner size: 1/1000 % of the shorter side (40%)
 MAX_ADJ = 50000
 
+# Corner treatments, clockwise from top left: "1" and "2" are rounded by the
+# first and second adjustment, "h" is a hard corner, "s" is snipped by the
+# second. Each kind is named after the PowerPoint preset it stands in for and
+# keeps that preset's adjustments, handles, text box and connection sites.
+_CORNERS = {
+    "roundRect": "1111",
+    "round1Rect": "h1hh",
+    "round2SameRect": "1122",
+    "round2DiagRect": "1212",
+    "snipRoundRect": "1shh",
+}
 
-def custgeom(adj: int = DEFAULT_ADJ) -> str:
+#: The squircle counterparts, by the name of the preset each one replaces.
+KINDS = tuple(_CORNERS)
+
+#: What PowerPoint draws when a preset's ``avLst`` is empty, which is how it
+#: saves an untouched shape.
+PRESET_DEFAULTS = {
+    "roundRect": (16667,),
+    "round1Rect": (16667,),
+    "round2SameRect": (16667, 0),
+    "round2DiagRect": (16667, 0),
+    "snipRoundRect": (16667, 16667),
+}
+
+# Where each adjustment's yellow handle sits.
+_HANDLES = {
+    "roundRect": (("R", "t"),),
+    "round1Rect": (("xR", "t"),),
+    "round2SameRect": (("xR", "t"), ("RB", "b")),
+    "round2DiagRect": (("R", "t"), ("xRB", "t")),
+    "snipRoundRect": (("R", "t"), ("xRB", "t")),
+}
+
+# Text box: the guides that follow ``il`` (the first radius's inset), then the
+# box as (l, t, r, b). These are the presets' own formulas.
+_WIDER = [("ilB", f"*/ RB {_ATR} 100000"), ("d", "+- R 0 RB"), ("ix", "?: d il ilB")]
+_TEXT = {
+    "roundRect": ([("ir", "+- r 0 il"), ("ib", "+- b 0 il")], ("il", "il", "ir", "ib")),
+    "round1Rect": ([("ir", "+- r 0 il")], ("l", "t", "ir", "b")),
+    "round2SameRect": (
+        [*_WIDER, ("ir", "+- r 0 ix"), ("ib", "+- b 0 ilB")],
+        ("ix", "il", "ir", "ib"),
+    ),
+    "round2DiagRect": (
+        [*_WIDER, ("ir", "+- r 0 ix"), ("ib", "+- b 0 ix")],
+        ("ix", "ix", "ir", "ib"),
+    ),
+    "snipRoundRect": ([("ir", "+/ xRB r 2")], ("il", "il", "ir", "b")),
+}
+
+# Connection sites (angle, x, y). A connector stores the *index* of the site it
+# is glued to, and the presets do not all count in the same direction.
+_SITES = (("3cd4", "hc", "t"), ("cd2", "l", "vc"), ("cd4", "hc", "b"), ("0", "r", "vc"))
+
+
+def _pt(x: str, y: str) -> str:
+    return f'<a:pt x="{x}" y="{y}"/>'
+
+
+def _line(x: str, y: str) -> str:
+    return f"<a:lnTo>{_pt(x, y)}</a:lnTo>"
+
+
+def _cubic(*pts: tuple[str, str]) -> str:
+    return f"<a:cubicBezTo>{''.join(_pt(*p) for p in pts)}</a:cubicBezTo>"
+
+
+def _radius_guides(adj: str, s: str) -> list[tuple[str, str]]:
+    """Every coordinate one corner radius needs; ``s`` suffixes the names."""
+    return [
+        (f"a{s}", f"pin 0 {adj} {MAX_ADJ}"),
+        (f"R{s}", f"*/ ss a{s} 100000"),
+        (f"c1{s}", f"*/ R{s} {_A1} 100000"),
+        (f"c2{s}", f"*/ R{s} {_A2} 100000"),
+        (f"cM{s}", f"*/ R{s} {_AM} 100000"),
+        (f"xR{s}", f"+- r 0 R{s}"),
+        *((f"xR{c}{s}", f"+- xR{s} {c}{s} 0") for c in ("c1", "c2", "cM")),
+        *((f"xL{c}{s}", f"+- R{s} 0 {c}{s}") for c in ("c1", "c2", "cM")),
+        *((f"yT{c}{s}", f"+- R{s} 0 {c}{s}") for c in ("c1", "c2", "cM")),
+        (f"yB{s}", f"+- b 0 R{s}"),
+        *((f"yB{c}{s}", f"+- yB{s} {c}{s} 0") for c in ("c1", "c2", "cM")),
+    ]
+
+
+def _path(corners: str) -> str:
+    """The outline, clockwise, starting where the top left corner ends."""
+    tl, tr, br, bl = ({"1": "", "2": "B", "s": "B"}.get(c) for c in corners)
+    P = [f"<a:moveTo>{_pt('l' if tl is None else f'R{tl}', 't')}</a:moveTo>"]
+
+    if tr is None:
+        P.append(_line("r", "t"))
+    elif corners[1] == "s":
+        P += [_line(f"xR{tr}", "t"), _line("r", f"R{tr}")]
+    else:
+        P += [
+            _line(f"xR{tr}", "t"),
+            _cubic((f"xRc1{tr}", "t"), (f"xRc2{tr}", "t"), (f"xRcM{tr}", f"yTcM{tr}")),
+            _cubic(("r", f"yTc2{tr}"), ("r", f"yTc1{tr}"), ("r", f"R{tr}")),
+        ]
+
+    if br is None:
+        P.append(_line("r", "b"))
+    else:
+        P += [
+            _line("r", f"yB{br}"),
+            _cubic(("r", f"yBc1{br}"), ("r", f"yBc2{br}"), (f"xRcM{br}", f"yBcM{br}")),
+            _cubic((f"xRc2{br}", "b"), (f"xRc1{br}", "b"), (f"xR{br}", "b")),
+        ]
+
+    if bl is None:
+        P.append(_line("l", "b"))
+    else:
+        P += [
+            _line(f"R{bl}", "b"),
+            _cubic((f"xLc1{bl}", "b"), (f"xLc2{bl}", "b"), (f"xLcM{bl}", f"yBcM{bl}")),
+            _cubic(("l", f"yBc2{bl}"), ("l", f"yBc1{bl}"), ("l", f"yB{bl}")),
+        ]
+
+    if tl is not None:  # a hard top left corner is the starting point: just close
+        P += [
+            _line("l", f"R{tl}"),
+            _cubic(("l", f"yTc1{tl}"), ("l", f"yTc2{tl}"), (f"xLcM{tl}", f"yTcM{tl}")),
+            _cubic((f"xLc2{tl}", "t"), (f"xLc1{tl}", "t"), (f"R{tl}", "t")),
+        ]
+    return "".join(P) + "<a:close/>"
+
+
+def custgeom(adj: int = DEFAULT_ADJ, kind: str = "roundRect", adj2: int | None = None) -> str:
     """Return the ``<a:custGeom>`` XML for a squircle.
 
     Parameters
@@ -37,66 +164,48 @@ def custgeom(adj: int = DEFAULT_ADJ) -> str:
         Corner size as 1/1000 of a percent of the shorter side, in
         ``0..50000`` (PowerPoint's own adjustment-value convention;
         ``40000`` = corners spanning 40% of the short side).
+    kind:
+        Which corners are rounded, by the name of the PowerPoint preset the
+        shape stands in for; one of :data:`KINDS`.
+    adj2:
+        The second corner size, for the presets that have one: the bottom
+        corners of ``round2SameRect``, the other diagonal of
+        ``round2DiagRect``, the snip of ``snipRoundRect``. Defaults to the
+        preset's own default (0, 0 and 16667).
     """
-    adj = max(0, min(int(adj), MAX_ADJ))
-    G: list[tuple[str, str]] = []
+    if kind not in _CORNERS:
+        raise ValueError(f"unknown kind {kind!r}; expected one of {', '.join(KINDS)}")
+    defaults = PRESET_DEFAULTS[kind]
+    values = [adj]
+    if len(defaults) == 2:
+        values.append(defaults[1] if adj2 is None else adj2)
+    elif adj2 is not None:
+        raise ValueError(f"{kind} has only one corner size")
+    values = [max(0, min(int(v), MAX_ADJ)) for v in values]
+    names = ["adj"] if len(values) == 1 else ["adj1", "adj2"]
 
-    def gd(n, f):
-        G.append((n, f))
+    guides = [g for name, s in zip(names, ("", "B")) for g in _radius_guides(name, s)]
+    text_guides, (left, top, right, bottom) = _TEXT[kind]
+    guides += [("il", f"*/ R {_ATR} 100000"), *text_guides]
+    sites = _SITES if len(values) == 1 else _SITES[::-1]
 
-    gd("a", "pin 0 adj 50000")
-    gd("R", "*/ ss a 100000")
-    gd("c1", f"*/ R {_A1} 100000")
-    gd("c2", f"*/ R {_A2} 100000")
-    gd("cM", f"*/ R {_AM} 100000")
-    gd("xR", "+- r 0 R")
-    gd("xRc1", "+- xR c1 0")
-    gd("xRc2", "+- xR c2 0")
-    gd("xRcM", "+- xR cM 0")
-    gd("xLc1", "+- R 0 c1")
-    gd("xLc2", "+- R 0 c2")
-    gd("xLcM", "+- R 0 cM")
-    gd("yTc1", "+- R 0 c1")
-    gd("yTc2", "+- R 0 c2")
-    gd("yTcM", "+- R 0 cM")
-    gd("yB", "+- b 0 R")
-    gd("yBc1", "+- yB c1 0")
-    gd("yBc2", "+- yB c2 0")
-    gd("yBcM", "+- yB cM 0")
-    gd("il", f"*/ R {_ATR} 100000")
-    gd("ir", "+- r 0 il")
-    gd("ib", "+- b 0 il")
+    def gds(pairs):
+        return "".join(f'<a:gd name="{n}" fmla="{f}"/>' for n, f in pairs)
 
-    def pt(x, y):
-        return f'<a:pt x="{x}" y="{y}"/>'
-
-    def cub(a, b, c):
-        return f"<a:cubicBezTo>{pt(*a)}{pt(*b)}{pt(*c)}</a:cubicBezTo>"
-
-    P = [
-        f"<a:moveTo>{pt('R', 't')}</a:moveTo>",
-        f"<a:lnTo>{pt('xR', 't')}</a:lnTo>",
-        cub(("xRc1", "t"), ("xRc2", "t"), ("xRcM", "yTcM")),
-        cub(("r", "yTc2"), ("r", "yTc1"), ("r", "R")),
-        f"<a:lnTo>{pt('r', 'yB')}</a:lnTo>",
-        cub(("r", "yBc1"), ("r", "yBc2"), ("xRcM", "yBcM")),
-        cub(("xRc2", "b"), ("xRc1", "b"), ("xR", "b")),
-        f"<a:lnTo>{pt('R', 'b')}</a:lnTo>",
-        cub(("xLc1", "b"), ("xLc2", "b"), ("xLcM", "yBcM")),
-        cub(("l", "yBc2"), ("l", "yBc1"), ("l", "yB")),
-        f"<a:lnTo>{pt('l', 'R')}</a:lnTo>",
-        cub(("l", "yTc1"), ("l", "yTc2"), ("xLcM", "yTcM")),
-        cub(("xLc2", "t"), ("xLc1", "t"), ("R", "t")),
-        "<a:close/>",
-    ]
-    gdxml = "".join(f'<a:gd name="{n}" fmla="{f}"/>' for n, f in G)
+    handles = "".join(
+        f'<a:ahXY gdRefX="{name}" minX="0" maxX="{MAX_ADJ}"><a:pos x="{x}" y="{y}"/></a:ahXY>'
+        for name, (x, y) in zip(names, _HANDLES[kind])
+    )
+    connections = "".join(
+        f'<a:cxn ang="{ang}"><a:pos x="{x}" y="{y}"/></a:cxn>' for ang, x, y in sites
+    )
     return (
         f'<a:custGeom xmlns:a="{NS}">'
-        f'<a:avLst><a:gd name="adj" fmla="val {adj}"/></a:avLst>'
-        f"<a:gdLst>{gdxml}</a:gdLst>"
-        f'<a:ahLst><a:ahXY gdRefX="adj" minX="0" maxX="50000">'
-        f'<a:pos x="R" y="t"/></a:ahXY></a:ahLst>'
-        f'<a:rect l="il" t="il" r="ir" b="ib"/>'
-        f"<a:pathLst><a:path>{''.join(P)}</a:path></a:pathLst>"
+        f"<a:avLst>{gds((n, f'val {v}') for n, v in zip(names, values))}</a:avLst>"
+        f"<a:gdLst>{gds(guides)}</a:gdLst>"
+        f"<a:ahLst>{handles}</a:ahLst>"
+        f"<a:cxnLst>{connections}</a:cxnLst>"
+        f'<a:rect l="{left}" t="{top}" r="{right}" b="{bottom}"/>'
+        f"<a:pathLst><a:path>{_path(_CORNERS[kind])}</a:path></a:pathLst>"
         f"</a:custGeom>"
     )

@@ -10,7 +10,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches
 
-from powerpoint_squircles import custgeom, set_squircle, squircle_ify
+from powerpoint_squircles import KINDS, custgeom, set_squircle, squircle_ify
 from powerpoint_squircles.geometry import NS
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -105,13 +105,20 @@ def test_library_deck_matches_generated_geometry():
         for sp in slide.shapes
         if sp._element.spPr.find(f"{{{NS}}}custGeom") is not None
     ]
-    assert shapes, "the library deck has no squircles in it"
+    kinds = set()
     for sp in shapes:
         cg = copy.deepcopy(sp._element.spPr.find(f"{{{NS}}}custGeom"))
         # the deck's root declares p:/r:, which stay in scope on the subtree
         etree.cleanup_namespaces(cg)
-        adj = int(cg.find(f"{{{NS}}}avLst/{{{NS}}}gd").get("fmla").split()[-1])
-        assert _canonical(etree.tostring(cg)) == _canonical(custgeom(adj).encode())
+        adj, *adj2 = (
+            int(gd.get("fmla").split()[-1]) for gd in cg.findall(f"{{{NS}}}avLst/{{{NS}}}gd")
+        )
+        # a shape with hard corners names its kind, e.g. "Squircle (round1Rect)"
+        named = re.fullmatch(r"Squircle \((\w+)\)", sp.name)
+        kind = named[1] if named else "roundRect"
+        kinds.add(kind)
+        assert _canonical(etree.tostring(cg)) == _canonical(custgeom(adj, kind, *adj2).encode())
+    assert kinds == set(KINDS), "the library deck is missing a shape"
 
 
 def test_readme_images_exist():

@@ -4,56 +4,87 @@ from __future__ import annotations
 
 from lxml import etree
 
-from .geometry import DEFAULT_ADJ, MAX_ADJ, NS, custgeom
+from .geometry import DEFAULT_ADJ, KINDS, MAX_ADJ, NS, PRESET_DEFAULTS, custgeom
 
 _PRST = f"{{{NS}}}prstGeom"
 _CUST = f"{{{NS}}}custGeom"
 _XFRM = f"{{{NS}}}xfrm"
 _AVLST_GD = f"{{{NS}}}avLst/{{{NS}}}gd"
 
+#: The squircle that replaces each preset: the same corners stay hard. The
+#: flowchart box is a rounded rectangle with a fixed radius of a sixth of the
+#: shorter side, which is roundRect's default.
+_COUNTERPART = {**{k: k for k in KINDS}, "flowChartAlternateProcess": "roundRect"}
+
 #: Preset geometries this package knows how to reproduce as a squircle.
-ROUNDRECT_ONLY = frozenset({"roundRect"})
-ROUNDRECT_AND_RECT = frozenset({"roundRect", "rect"})
-
-#: What PowerPoint draws when a preset's ``avLst`` is empty, which is how it
-#: saves an untouched shape. ``rect`` has no adjustment; it gets ours.
-_PRESET_DEFAULT_ADJ = {"roundRect": 16667}
+ROUNDED = frozenset(_COUNTERPART)
+ROUNDED_AND_RECT = ROUNDED | {"rect"}
 
 
-def _adj_of(prst) -> int:
-    """Read a preset's own corner adjustment, clamped; the preset's default when absent."""
-    default = _PRESET_DEFAULT_ADJ.get(prst.get("prst"), DEFAULT_ADJ)
-    gd = prst.find(_AVLST_GD)
-    if gd is None:
-        return default
-    try:
-        return max(0, min(int(gd.get("fmla", "").split()[-1]), MAX_ADJ))
-    except (AttributeError, IndexError, ValueError):
-        return default
+def _adjs_of(prst) -> list[int]:
+    """A preset's own adjustments, clamped; its defaults where absent.
+
+    ``rect`` has no adjustment; it gets ours.
+    """
+    preset = prst.get("prst")
+    if preset not in _COUNTERPART:
+        return [DEFAULT_ADJ]
+    values = list(PRESET_DEFAULTS[_COUNTERPART[preset]])
+    names = ["adj"] if len(values) == 1 else ["adj1", "adj2"]
+    for gd in prst.findall(_AVLST_GD):
+        try:
+            values[names.index(gd.get("name"))] = max(
+                0, min(int(gd.get("fmla", "").split()[-1]), MAX_ADJ)
+            )
+        except (IndexError, ValueError):
+            continue
+    return values
 
 
-def _swap_prstgeom(prst, adj: int):
+def _with_corner(kind: str, own: list[int], adj: int) -> list[int]:
+    """Apply one corner size to a shape without rounding its hard corners.
+
+    In the presets that mix corners, 0 is how a corner says it is hard. A snip
+    is not a rounded corner, so it keeps its size too.
+    """
+    if kind == "roundRect":
+        return [adj]
+    rounded = own[:1] if kind == "snipRoundRect" else own
+    return [adj if v else 0 for v in rounded] + own[len(rounded) :]
+
+
+def _swap_prstgeom(prst, geometry: str):
     """Replace an ``<a:prstGeom>`` with the squircle ``<a:custGeom>``, in place.
 
     Replacing rather than remove-then-insert keeps the new element at exactly
     the position the old one held, which is what guarantees DrawingML's
     required child order inside ``spPr`` without having to reason about it.
     """
-    prst.getparent().replace(prst, etree.fromstring(custgeom(adj)))
+    prst.getparent().replace(prst, etree.fromstring(geometry))
 
 
-def set_squircle(shape, adj: int = DEFAULT_ADJ):
-    """Replace a python-pptx autoshape's geometry with the squircle (in place)."""
+def set_squircle(shape, adj: int = DEFAULT_ADJ, kind: str | None = None, adj2: int | None = None):
+    """Replace a python-pptx autoshape's geometry with the squircle (in place).
+
+    Without ``kind``, a shape that has hard corners among its rounded ones keeps
+    them, along with its own second corner size; anything else gets four rounded
+    corners. ``adj``, ``kind`` and ``adj2`` are those of :func:`custgeom`.
+    """
     spPr = shape._element.spPr
     prst = spPr.find(_PRST)
+    if kind is None:
+        kind = "roundRect" if prst is None else _COUNTERPART.get(prst.get("prst"), "roundRect")
+        if adj2 is None and len(PRESET_DEFAULTS[kind]) == 2:
+            adj2 = _adjs_of(prst)[1]
+    geometry = custgeom(adj, kind, adj2)
     if prst is not None:
-        _swap_prstgeom(prst, adj)
+        _swap_prstgeom(prst, geometry)
         return shape
 
     old = spPr.find(_CUST)
     if old is not None:
         spPr.remove(old)
-    cg = etree.fromstring(custgeom(adj))
+    cg = etree.fromstring(geometry)
     xfrm = spPr.find(_XFRM)
     if xfrm is not None:
         xfrm.addnext(cg)  # geometry belongs right after the transform
@@ -74,7 +105,11 @@ def _convert_tree(sp_tree, wanted: frozenset, adj: int | None) -> int:
     for prst in list(sp_tree.iter(_PRST)):  # snapshot: we mutate while walking
         if prst.get("prst") not in wanted:
             continue
-        _swap_prstgeom(prst, adj if adj is not None else _adj_of(prst))
+        kind = _COUNTERPART.get(prst.get("prst"), "roundRect")
+        adjs = _adjs_of(prst)
+        if adj is not None:
+            adjs = _with_corner(kind, adjs, adj)
+        _swap_prstgeom(prst, custgeom(adjs[0], kind, *adjs[1:]))
         n += 1
     return n
 
@@ -115,7 +150,7 @@ def squircle_ify_report(
 
     Keys are ``"slides"`` and, when requested, ``"layouts"`` / ``"masters"``.
     """
-    wanted = ROUNDRECT_ONLY if only_roundrect else ROUNDRECT_AND_RECT
+    wanted = ROUNDED if only_roundrect else ROUNDED_AND_RECT
     return {
         scope: sum(_convert_tree(t, wanted, adj) for t in trees)
         for scope, trees in _sp_trees(prs_or_slide, layouts, masters)
@@ -132,10 +167,12 @@ def squircle_ify(
     """Convert shapes in a Presentation or a single slide to squircles.
 
     only_roundrect:
-        True (default) converts just ``roundRect`` autoshapes, preserving each
-        shape's own corner-adjustment value unless ``adj`` overrides it.
-        False also converts plain rectangles (``rect``), using ``adj`` or the
-        default corner size.
+        True (default) converts the rounded presets: ``roundRect``, its
+        flowchart twin, and the ones that mix rounded with hard or snipped
+        corners, each to the squircle with the same corners. Every shape keeps
+        its own corner sizes unless ``adj`` overrides them; hard corners stay
+        hard either way. False also converts plain rectangles (``rect``), using
+        ``adj`` or the default corner size.
     layouts / masters:
         Also convert shapes on slide layouts and slide masters. Both default to
         False: a master's placeholder frames are usually plain ``rect``, and
@@ -156,7 +193,7 @@ def count_candidates(prs_or_slide, only_roundrect: bool = True) -> dict[str, int
     rectangles" and "they are all in the layouts", which is the common case in
     corporate templates and previously looked identical from the outside.
     """
-    wanted = ROUNDRECT_ONLY if only_roundrect else ROUNDRECT_AND_RECT
+    wanted = ROUNDED if only_roundrect else ROUNDED_AND_RECT
     return {
         scope: sum(_count_tree(t, wanted) for t in trees)
         for scope, trees in _sp_trees(prs_or_slide, layouts=True, masters=True)
