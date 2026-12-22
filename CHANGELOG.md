@@ -7,7 +7,7 @@ so they get their own heading.
 The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.1] - unreleased
+## [0.2.0] - 2026-12-22
 
 ### Added
 
@@ -61,5 +61,5 @@ converter.
   where the input is the user's only copy.
 - Requires Python 3.10 or newer.
 
-[0.1.1]: https://github.com/WeinbergMalte/powerpoint-squircles/releases/tag/v0.1.1
+[0.2.0]: https://github.com/WeinbergMalte/powerpoint-squircles/releases/tag/v0.2.0
 [0.1.0]: https://github.com/WeinbergMalte/powerpoint-squircles/releases/tag/v0.1.0
