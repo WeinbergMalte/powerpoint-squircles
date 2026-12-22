@@ -1,15 +1,17 @@
 # powerpoint-squircles
 
 A squircle for PowerPoint, as a native shape you can edit like any other.
+Other people are working on the Riemann Hypothesis. I fixed the corners.
 
 <p align="center"><img src="assets/hero.png" height="300" alt="PowerPoint's rounded rectangle next to a squircle, both drawn by PowerPoint"></p>
 
 PowerPoint's rounded rectangle has quarter circles for corners. A circle turns
 at a constant rate and a straight edge doesn't turn at all, so where the two
 meet the outline goes from no turning to full turning with nothing in between.
-Few people notice this consciously. Put the two shapes side by side, though,
-and the rounded rectangle looks slightly as if its corners had been attached
-afterwards.
+Drive along it at constant speed and you would have to yank the steering wheel
+to full lock at every corner. Few people notice this in a slide. I did, and
+then I couldn't leave it alone: next to a squircle, the rounded rectangle looks
+slightly as if its corners had been attached afterwards.
 
 A **superellipse** corner (|x|⁴ + |y|⁴ = 1) begins to turn gradually and stops
 gradually. This repo ships that corner as geometry which PowerPoint computes
@@ -126,7 +128,11 @@ point of the corner. **Right:** the superellipse. The teeth grow from nothing
 and shrink back. The bottom panel shows the same thing as a graph of curvature
 against arc length. Regenerate with* `task figures`.
 
-How much this matters depends on the corner. On a box with slightly softened
+I caught my soft spot for this from Freya Holmér's videos on
+[Bézier curves](https://www.youtube.com/watch?v=aVwxzDHniEw) and splines, which
+explain all of it better than a README can.
+
+Does it matter? That depends on the corner. On a box with slightly softened
 corners you will struggle to see it. On large, deliberately round shapes such
 as cards, callouts and buttons it is visible, and that is where the shape is
 worth using.
@@ -185,29 +191,8 @@ quoted above, against `src/powerpoint_squircles/geometry.py`, so changing a
 constant in one place fails the suite until the others follow. Details in
 [`AGENTS.md`](AGENTS.md).
 
-### Publishing
-
-Releases go out on a tag (`git tag v0.1.0 && git push origin v0.1.0`) via
-[`.github/workflows/release.yml`](.github/workflows/release.yml), which checks
-the tag against `__version__`, re-runs the suite, builds, publishes, and cuts a
-GitHub release. Authentication is PyPI Trusted Publishing, so there is no API
-token in this repo; it needs a publisher registered on PyPI once, under
-*Your projects → Publishing*, with these values:
-
-| field | value |
-|---|---|
-| PyPI project name | `powerpoint-squircles` |
-| owner | `WeinbergMalte` |
-| repository | `powerpoint-squircles` |
-| workflow | `release.yml` |
-| environment | `pypi` |
-
-## Roadmap
-
-- [x] Publish to PyPI (`pip install powerpoint-squircles`)
-- [ ] SVG/Figma export of the identical geometry, for cross-tool consistency
-
 ## License
 
 MIT. The constants and the XML are small enough to embed in your own project.
-Please do. A credit is appreciated.
+Please do. A credit would make me happy. So would Microsoft adding a squircle to
+the shape menu and making all of this unnecessary.

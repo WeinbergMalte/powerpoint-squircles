@@ -75,6 +75,16 @@ reintroduce a route whose output the test suite can't see.
   page needs no dependency. `test_web_generator.py::test_page_is_self_contained`
   enforces this. Adding a dependency breaks a claim the README makes.
 
+### Releasing
+
+Bump `__version__`, date the entry in `CHANGELOG.md`, merge to `main`, then tag
+that commit (`git tag vX.Y.Z && git push origin vX.Y.Z`).
+`.github/workflows/release.yml` checks the tag against `__version__`, re-runs the
+suite, builds, publishes to PyPI and cuts a GitHub release. Authentication is
+PyPI Trusted Publishing (workflow `release.yml`, environment `pypi`), so there is
+no API token in this repo. A PyPI version can't be uploaded twice, and the PyPI
+page keeps the README of the last release.
+
 ### Other things worth knowing
 
 - `squircle_ify` walks the XML rather than python-pptx's shape collections,
