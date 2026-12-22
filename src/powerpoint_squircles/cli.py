@@ -1,4 +1,4 @@
-"""``squircle-ify``: convert rounded rectangles in a .pptx into G2 squircles."""
+"""``squircle-ify``: convert the rounded shapes in a .pptx into G2 squircles."""
 
 from __future__ import annotations
 
@@ -49,8 +49,8 @@ def _save_atomically(prs, out: pathlib.Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         prog="squircle-ify",
-        description="Convert rounded rectangles in a PowerPoint deck into "
-        "curvature-continuous (G2) squircles.",
+        description="Convert the rounded shapes in a PowerPoint deck into "
+        "curvature-continuous (G2) squircles. Hard and snipped corners stay as they are.",
     )
     p.add_argument("input", type=pathlib.Path, help="input .pptx file")
     p.add_argument(

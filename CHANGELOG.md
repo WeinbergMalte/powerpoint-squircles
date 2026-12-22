@@ -7,6 +7,36 @@ so they get their own heading.
 The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - unreleased
+
+### Added
+
+- Squircle counterparts of PowerPoint's presets that round only some of their
+  corners: one corner, two on the same side, two on the diagonal, and one
+  rounded with one snipped. They are on a new slide in the generator's deck and
+  in the library deck, each with its mirror image, and in Python as
+  `custgeom(adj, kind, adj2)` and `set_squircle(shape, adj, kind, adj2)`.
+
+### Changed
+
+- `squircle-ify` converts those presets too, each to the squircle with the same
+  corners, sizes, flips and rotation. It used to leave them alone. The
+  flowchart's *Alternate Process* box becomes a squircle as well.
+- `set_squircle` keeps the hard corners of such a preset. Pass
+  `kind="roundRect"` for four rounded corners, which is what it did before.
+- The source distribution no longer contains the tests. They check files that
+  were never part of it, so they could not pass there.
+
+### Fixed
+
+- Squircles have connection sites, in the order of the preset they replace.
+  Without them a connector had nothing on a converted shape to attach to.
+- The shape labelled 25% in the library deck was at 28.1%.
+
+### Geometry
+
+- The curve and its constants are unchanged.
+
 ## [0.1.0] - 2026-11-29
 
 First public release: the geometry, the web generator, the library deck, and the
@@ -31,4 +61,5 @@ converter.
   where the input is the user's only copy.
 - Requires Python 3.10 or newer.
 
+[0.1.1]: https://github.com/WeinbergMalte/powerpoint-squircles/releases/tag/v0.1.1
 [0.1.0]: https://github.com/WeinbergMalte/powerpoint-squircles/releases/tag/v0.1.0

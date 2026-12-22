@@ -61,7 +61,15 @@ reintroduce a route whose output the test suite can't see.
   non-uniform resize. That property is the headline feature: don't replace the
   guide formulas with baked coordinates.
 - **One knob**: corner size. Exponent `n` and aspect ratio were both considered
-  and deliberately rejected. Don't add parameters.
+  and deliberately rejected. Don't add parameters. The kinds with hard corners
+  have a second corner size only where the PowerPoint preset they replace has one.
+- **Each kind mirrors one preset** (`KINDS` in `geometry.py`): same adjustments,
+  handles, text box and connection sites, so converting a shape changes only its
+  curve. The order of the `cxnLst` entries matters: a connector stores the
+  *index* of its site, and `round2SameRect`, `round2DiagRect` and
+  `snipRoundRect` count the other way round from `roundRect`.
+- Shapes with hard corners in the library deck carry their kind in their name,
+  `Squircle (round1Rect)`. `task figures` and the tests read it from there.
 
 ### Two traps with a history
 
