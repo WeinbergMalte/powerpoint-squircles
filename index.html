@@ -235,7 +235,8 @@
     <code>custGeom</code> shape with a draggable yellow handle. Its corner size is
     defined relative to the shorter side, so the corners keep their shape when you
     stretch the box. Open the file, copy the shape and paste it into your deck or
-    template.
+    template. The second slide has the shapes that round only some of their corners:
+    one, two on the same side, two on the diagonal, and one rounded next to one snipped.
   </p>
   <p>
     <strong>The SVG</strong> is there in case you would rather not open a downloaded
@@ -276,50 +277,116 @@ const MAX_ADJ = 50000;
 
 const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
-/** The <a:custGeom> PowerPoint evaluates. Corner size lives in guide formulas
- *  over `ss` (the shorter side), which is what survives a non-uniform resize. */
-function custGeom(adj, withNs) {
-  adj = Math.max(0, Math.min(Math.round(adj), MAX_ADJ));
-  const gd = [
-    ["a", "pin 0 adj 50000"],
-    ["R", "*/ ss a 100000"],
-    ["c1", `*/ R ${A1} 100000`],
-    ["c2", `*/ R ${A2} 100000`],
-    ["cM", `*/ R ${AM} 100000`],
-    ["xR", "+- r 0 R"],
-    ["xRc1", "+- xR c1 0"], ["xRc2", "+- xR c2 0"], ["xRcM", "+- xR cM 0"],
-    ["xLc1", "+- R 0 c1"], ["xLc2", "+- R 0 c2"], ["xLcM", "+- R 0 cM"],
-    ["yTc1", "+- R 0 c1"], ["yTc2", "+- R 0 c2"], ["yTcM", "+- R 0 cM"],
-    ["yB", "+- b 0 R"],
-    ["yBc1", "+- yB c1 0"], ["yBc2", "+- yB c2 0"], ["yBcM", "+- yB cM 0"],
-    ["il", `*/ R ${ATR} 100000`], ["ir", "+- r 0 il"], ["ib", "+- b 0 il"],
+/* Which corners are rounded, clockwise from top left: "1" and "2" by the first
+   and second adjustment, "h" is hard, "s" is snipped by the second. Named after
+   the PowerPoint preset each one stands in for, whose handles, text box and
+   connection sites it keeps. See geometry.py for the reasoning. */
+const WIDER = [["ilB", `*/ RB ${ATR} 100000`], ["d", "+- R 0 RB"], ["ix", "?: d il ilB"]];
+const KINDS = {
+  roundRect: {
+    corners: "1111", handles: [["R", "t"]],
+    guides: [["ir", "+- r 0 il"], ["ib", "+- b 0 il"]], text: ["il", "il", "ir", "ib"],
+  },
+  round1Rect: {
+    corners: "h1hh", handles: [["xR", "t"]],
+    guides: [["ir", "+- r 0 il"]], text: ["l", "t", "ir", "b"],
+  },
+  round2SameRect: {
+    corners: "1122", handles: [["xR", "t"], ["RB", "b"]],
+    guides: [...WIDER, ["ir", "+- r 0 ix"], ["ib", "+- b 0 ilB"]], text: ["ix", "il", "ir", "ib"],
+  },
+  round2DiagRect: {
+    corners: "1212", handles: [["R", "t"], ["xRB", "t"]],
+    guides: [...WIDER, ["ir", "+- r 0 ix"], ["ib", "+- b 0 ix"]], text: ["ix", "ix", "ir", "ib"],
+  },
+  snipRoundRect: {
+    corners: "1shh", handles: [["R", "t"], ["xRB", "t"]],
+    guides: [["ir", "+/ xRB r 2"]], text: ["il", "il", "ir", "b"],
+  },
+};
+const SITES = [["3cd4", "hc", "t"], ["cd2", "l", "vc"], ["cd4", "hc", "b"], ["0", "r", "vc"]];
+
+/** Every coordinate one corner radius needs; `s` suffixes the guide names. */
+function radiusGuides(adj, s) {
+  const each = (f) => ["c1", "c2", "cM"].map(f);
+  return [
+    [`a${s}`, `pin 0 ${adj} 50000`],
+    [`R${s}`, `*/ ss a${s} 100000`],
+    [`c1${s}`, `*/ R${s} ${A1} 100000`],
+    [`c2${s}`, `*/ R${s} ${A2} 100000`],
+    [`cM${s}`, `*/ R${s} ${AM} 100000`],
+    [`xR${s}`, `+- r 0 R${s}`],
+    ...each((c) => [`xR${c}${s}`, `+- xR${s} ${c}${s} 0`]),
+    ...each((c) => [`xL${c}${s}`, `+- R${s} 0 ${c}${s}`]),
+    ...each((c) => [`yT${c}${s}`, `+- R${s} 0 ${c}${s}`]),
+    [`yB${s}`, `+- b 0 R${s}`],
+    ...each((c) => [`yB${c}${s}`, `+- yB${s} ${c}${s} 0`]),
   ];
-  const pt = (x, y) => `<a:pt x="${x}" y="${y}"/>`;
-  const cub = (a, b, c) => `<a:cubicBezTo>${pt(...a)}${pt(...b)}${pt(...c)}</a:cubicBezTo>`;
-  const path = [
-    `<a:moveTo>${pt("R", "t")}</a:moveTo>`,
-    `<a:lnTo>${pt("xR", "t")}</a:lnTo>`,
-    cub(["xRc1", "t"], ["xRc2", "t"], ["xRcM", "yTcM"]),
-    cub(["r", "yTc2"], ["r", "yTc1"], ["r", "R"]),
-    `<a:lnTo>${pt("r", "yB")}</a:lnTo>`,
-    cub(["r", "yBc1"], ["r", "yBc2"], ["xRcM", "yBcM"]),
-    cub(["xRc2", "b"], ["xRc1", "b"], ["xR", "b"]),
-    `<a:lnTo>${pt("R", "b")}</a:lnTo>`,
-    cub(["xLc1", "b"], ["xLc2", "b"], ["xLcM", "yBcM"]),
-    cub(["l", "yBc2"], ["l", "yBc1"], ["l", "yB"]),
-    `<a:lnTo>${pt("l", "R")}</a:lnTo>`,
-    cub(["l", "yTc1"], ["l", "yTc2"], ["xLcM", "yTcM"]),
-    cub(["xLc2", "t"], ["xLc1", "t"], ["R", "t"]),
-    "<a:close/>",
-  ].join("");
+}
+
+/** The outline, clockwise, starting where the top left corner ends. */
+function outline(corners) {
+  const pt = ([x, y]) => `<a:pt x="${x}" y="${y}"/>`;
+  const line = (x, y) => `<a:lnTo>${pt([x, y])}</a:lnTo>`;
+  const cubic = (...p) => `<a:cubicBezTo>${p.map(pt).join("")}</a:cubicBezTo>`;
+  const [tl, tr, br, bl] = [...corners].map((c) => ({ 1: "", 2: "B", s: "B" })[c] ?? null);
+  const p = [`<a:moveTo>${pt([tl === null ? "l" : `R${tl}`, "t"])}</a:moveTo>`];
+
+  if (tr === null) p.push(line("r", "t"));
+  else if (corners[1] === "s") p.push(line(`xR${tr}`, "t"), line("r", `R${tr}`));
+  else p.push(
+    line(`xR${tr}`, "t"),
+    cubic([`xRc1${tr}`, "t"], [`xRc2${tr}`, "t"], [`xRcM${tr}`, `yTcM${tr}`]),
+    cubic(["r", `yTc2${tr}`], ["r", `yTc1${tr}`], ["r", `R${tr}`]),
+  );
+
+  if (br === null) p.push(line("r", "b"));
+  else p.push(
+    line("r", `yB${br}`),
+    cubic(["r", `yBc1${br}`], ["r", `yBc2${br}`], [`xRcM${br}`, `yBcM${br}`]),
+    cubic([`xRc2${br}`, "b"], [`xRc1${br}`, "b"], [`xR${br}`, "b"]),
+  );
+
+  if (bl === null) p.push(line("l", "b"));
+  else p.push(
+    line(`R${bl}`, "b"),
+    cubic([`xLc1${bl}`, "b"], [`xLc2${bl}`, "b"], [`xLcM${bl}`, `yBcM${bl}`]),
+    cubic(["l", `yBc2${bl}`], ["l", `yBc1${bl}`], ["l", `yB${bl}`]),
+  );
+
+  if (tl !== null) p.push(
+    line("l", `R${tl}`),
+    cubic(["l", `yTc1${tl}`], ["l", `yTc2${tl}`], [`xLcM${tl}`, `yTcM${tl}`]),
+    cubic([`xLc2${tl}`, "t"], [`xLc1${tl}`, "t"], [`R${tl}`, "t"]),
+  );
+  return p.join("") + "<a:close/>";
+}
+
+/** The <a:custGeom> PowerPoint evaluates. Corner size lives in guide formulas
+ *  over `ss` (the shorter side), which is what survives a non-uniform resize.
+ *  `adj2` is the second corner size, for the kinds that have one. */
+function custGeom(adj, withNs, kind = "roundRect", adj2 = 0) {
+  const { corners, handles, guides, text: [l, t, r, b] } = KINDS[kind];
+  const two = handles.length === 2;
+  const values = (two ? [adj, adj2] : [adj])
+    .map((v) => Math.max(0, Math.min(Math.round(v), MAX_ADJ)));
+  const names = two ? ["adj1", "adj2"] : ["adj"];
+  const gds = (pairs) => pairs.map(([n, f]) => `<a:gd name="${n}" fmla="${f}"/>`).join("");
+  const all = [
+    ...names.flatMap((n, i) => radiusGuides(n, i ? "B" : "")),
+    ["il", `*/ R ${ATR} 100000`], ...guides,
+  ];
   return (
     `<a:custGeom${withNs ? ` xmlns:a="${NS_A}"` : ""}>` +
-    `<a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst>` +
-    `<a:gdLst>${gd.map(([n, f]) => `<a:gd name="${n}" fmla="${f}"/>`).join("")}</a:gdLst>` +
-    `<a:ahLst><a:ahXY gdRefX="adj" minX="0" maxX="50000">` +
-    `<a:pos x="R" y="t"/></a:ahXY></a:ahLst>` +
-    `<a:rect l="il" t="il" r="ir" b="ib"/>` +
-    `<a:pathLst><a:path>${path}</a:path></a:pathLst>` +
+    `<a:avLst>${gds(names.map((n, i) => [n, `val ${values[i]}`]))}</a:avLst>` +
+    `<a:gdLst>${gds(all)}</a:gdLst>` +
+    `<a:ahLst>${names.map((n, i) =>
+      `<a:ahXY gdRefX="${n}" minX="0" maxX="50000">` +
+      `<a:pos x="${handles[i][0]}" y="${handles[i][1]}"/></a:ahXY>`).join("")}</a:ahLst>` +
+    `<a:cxnLst>${(two ? [...SITES].reverse() : SITES).map(([ang, x, y]) =>
+      `<a:cxn ang="${ang}"><a:pos x="${x}" y="${y}"/></a:cxn>`).join("")}</a:cxnLst>` +
+    `<a:rect l="${l}" t="${t}" r="${r}" b="${b}"/>` +
+    `<a:pathLst><a:path>${outline(corners)}</a:path></a:pathLst>` +
     `</a:custGeom>`
   );
 }
@@ -365,7 +432,7 @@ function svgDocument(w, h, adj, fill) {
 }
 
 /* ----------------------------------------------------------------- OOXML
-   The smallest package PowerPoint will open: 11 parts, ~11 KB. */
+   The smallest package PowerPoint will open: 13 parts, ~50 KB. */
 const XD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const RT = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PR = "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -424,11 +491,12 @@ function xmlEscape(s) {
 
 /** A shape carrying explicit geometry XML and a flat fill, no text. Keeping
  *  the shapes text-free means copying one into a deck brings only the shape. */
-function shapeSp(id, name, x, y, cx, cy, geom, fillHex) {
+function shapeSp(id, name, x, y, cx, cy, geom, fillHex, flipH = false) {
   return (
     `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEscape(name)}"/>` +
     `<p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
-    `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    `<p:spPr><a:xfrm${flipH ? ' flipH="1"' : ""}><a:off x="${x}" y="${y}"/>` +
+    `<a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
     geom +
     `<a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>` +
     `<a:ln><a:noFill/></a:ln></p:spPr>` +
@@ -528,6 +596,54 @@ function slideShapes(adj) {
   return out.join("");
 }
 
+/** The second slide: the squircle counterparts of PowerPoint's presets that mix
+ *  rounded with hard corners, and below each one its mirror image. */
+function mixedShapes(adj) {
+  const X0 = 905256, SPAN = 10378440, GAP = 342900, H = 1280160;
+  const W = (SPAN - 3 * GAP) / 4;
+  // [label, kind, first corner size, second, flipped]
+  const rows = [
+    [1645920, [
+      ["one corner", "round1Rect", adj],
+      ["top corners", "round2SameRect", adj, 0],
+      ["diagonal", "round2DiagRect", adj, 0],
+      ["one rounded, one snipped", "snipRoundRect", adj, 16667],
+    ]],
+    [3429000, [
+      ["one corner, flipped", "round1Rect", adj, 0, true],
+      ["bottom corners", "round2SameRect", 0, adj],
+      ["other diagonal", "round2DiagRect", 0, adj],
+      ["snipped and rounded, flipped", "snipRoundRect", adj, 16667, true],
+    ]],
+  ];
+
+  const out = [];
+  let id = 2;
+  out.push(textSp(id++, "Title", X0, 548640, SPAN, 461665, [[
+    { t: "Squircles with hard corners", sz: 2400, b: true },
+  ]]));
+  out.push(textSp(id++, "Subtitle", X0, 1051560, SPAN, 350520, [[
+    { t: "The counterparts of PowerPoint's shapes that round only some of their corners.",
+      sz: 1400, color: MUTED_HEX },
+  ]]));
+  for (const [y, shapes] of rows) {
+    shapes.forEach(([label, kind, a1, a2, flip], i) => {
+      const x = X0 + i * (W + GAP);
+      out.push(shapeSp(id++, `Squircle (${kind})`, x, y, W, H,
+        custGeom(a1, false, kind, a2), SQUIRCLE_HEX, flip));
+      out.push(textSp(id++, "Label", x, y + H + 45720, W, 274320,
+        [[{ t: label, sz: 1100, color: MUTED_HEX }]], "ctr"));
+    });
+  }
+  out.push(textSp(id++, "Notes", X0, 5257800, SPAN, 1143000, [
+    [{ t: "Where a shape has two yellow handles, each sets one of its corner sizes. "
+       + "At zero, the corner is hard.", sz: 1200, color: INK_HEX }],
+    [{ t: "For any other arrangement, use Rotate and Flip as you would with PowerPoint's "
+       + "own shapes.", sz: 1200, color: MUTED_HEX }],
+  ]));
+  return out.join("");
+}
+
 function pptxParts(adj) {
   const cx = 12192000, cy = 6858000;      // 16:9 slide, in EMU
   const rel = (id, type, target) =>
@@ -538,7 +654,13 @@ function pptxParts(adj) {
     `<Override PartName="${part}" ContentType="application/vnd.openxmlformats-` +
     `officedocument.${type}+xml"/>`;
 
-  const shape = slideShapes(adj);
+  const slide = (shapes) => `${XD}
+<p:sld ${NSDECL}><p:cSld><p:spTree>
+<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+${shapes}
+</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+  const slideRels = rels(rel("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"));
 
   return {
     "[Content_Types].xml": `${XD}
@@ -549,6 +671,7 @@ ${ov("/ppt/presentation.xml", "presentationml.presentation.main")}
 ${ov("/ppt/slideMasters/slideMaster1.xml", "presentationml.slideMaster")}
 ${ov("/ppt/slideLayouts/slideLayout1.xml", "presentationml.slideLayout")}
 ${ov("/ppt/slides/slide1.xml", "presentationml.slide")}
+${ov("/ppt/slides/slide2.xml", "presentationml.slide")}
 ${ov("/ppt/theme/theme1.xml", "theme")}
 </Types>`,
 
@@ -557,7 +680,7 @@ ${ov("/ppt/theme/theme1.xml", "theme")}
     "ppt/presentation.xml": `${XD}
 <p:presentation ${NSDECL}>
 <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
-<p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst>
+<p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId4"/></p:sldIdLst>
 <p:sldSz cx="${cx}" cy="${cy}"/><p:notesSz cx="6858000" cy="9144000"/>
 <p:defaultTextStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr></p:defaultTextStyle>
 </p:presentation>`,
@@ -566,6 +689,7 @@ ${ov("/ppt/theme/theme1.xml", "theme")}
       rel("rId1", "slideMaster", "slideMasters/slideMaster1.xml"),
       rel("rId2", "slide", "slides/slide1.xml"),
       rel("rId3", "theme", "theme/theme1.xml"),
+      rel("rId4", "slide", "slides/slide2.xml"),
     ),
 
     "ppt/slideMasters/slideMaster1.xml": `${XD}
@@ -585,15 +709,10 @@ ${ov("/ppt/theme/theme1.xml", "theme")}
     "ppt/slideLayouts/_rels/slideLayout1.xml.rels": rels(
       rel("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")),
 
-    "ppt/slides/slide1.xml": `${XD}
-<p:sld ${NSDECL}><p:cSld><p:spTree>
-<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
-<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
-${shape}
-</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,
-
-    "ppt/slides/_rels/slide1.xml.rels": rels(
-      rel("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")),
+    "ppt/slides/slide1.xml": slide(slideShapes(adj)),
+    "ppt/slides/_rels/slide1.xml.rels": slideRels,
+    "ppt/slides/slide2.xml": slide(mixedShapes(adj)),
+    "ppt/slides/_rels/slide2.xml.rels": slideRels,
 
     "ppt/theme/theme1.xml": themeXml(),
   };
@@ -602,7 +721,7 @@ ${shape}
 /* -------------------------------------------------------------- ZIP writer
    A .pptx is an OPC package, and OPC permits *stored* (uncompressed) entries.
    That removes the need for any compression library: no dependency, no CDN,
-   no build step. A one-slide deck is ~11 KB either way. */
+   no build step. The two-slide deck is ~50 KB. */
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {

@@ -203,7 +203,12 @@ def refresh_library(path: Path) -> None:
     every custGeom keeps its own adjustment value and its formatting, and only
     the path is regenerated. Without this the file is a frozen copy of the
     constants that no test can regenerate.
+
+    A shape with hard corners says which preset it stands in for in its name,
+    as in ``Squircle (round2SameRect)``.
     """
+    import re
+
     from pptx import Presentation
 
     from powerpoint_squircles import set_squircle
@@ -213,10 +218,12 @@ def refresh_library(path: Path) -> None:
     n = 0
     for slide in prs.slides:
         for shape in slide.shapes:
-            gd = shape._element.spPr.find(f"{{{NS}}}custGeom/{{{NS}}}avLst/{{{NS}}}gd")
-            if gd is None:
+            gds = shape._element.spPr.findall(f"{{{NS}}}custGeom/{{{NS}}}avLst/{{{NS}}}gd")
+            if not gds:
                 continue
-            set_squircle(shape, int(gd.get("fmla").split()[-1]))
+            kind = re.fullmatch(r"Squircle \((\w+)\)", shape.name)
+            adj, *adj2 = (int(gd.get("fmla").split()[-1]) for gd in gds)
+            set_squircle(shape, adj, kind[1] if kind else "roundRect", *adj2)
             n += 1
     prs.save(str(path))
     print(f"wrote {path} ({n} shapes)")

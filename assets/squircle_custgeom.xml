@@ -36,6 +36,20 @@
       <a:pos x="R" y="t"/>
     </a:ahXY>
   </a:ahLst>
+  <a:cxnLst>
+    <a:cxn ang="3cd4">
+      <a:pos x="hc" y="t"/>
+    </a:cxn>
+    <a:cxn ang="cd2">
+      <a:pos x="l" y="vc"/>
+    </a:cxn>
+    <a:cxn ang="cd4">
+      <a:pos x="hc" y="b"/>
+    </a:cxn>
+    <a:cxn ang="0">
+      <a:pos x="r" y="vc"/>
+    </a:cxn>
+  </a:cxnLst>
   <a:rect l="il" t="il" r="ir" b="ib"/>
   <a:pathLst>
     <a:path>
