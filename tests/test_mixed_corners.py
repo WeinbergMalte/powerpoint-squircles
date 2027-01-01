@@ -18,7 +18,7 @@ from pptx.util import Inches
 
 from powerpoint_squircles import KINDS, custgeom, set_squircle, squircle_ify
 from powerpoint_squircles.cli import main
-from powerpoint_squircles.geometry import NS
+from powerpoint_squircles.geometry import LOOKALIKE, NS, PRESET_DEFAULTS, lookalike
 
 A = f"{{{NS}}}"
 INSET = 0.29289
@@ -165,7 +165,7 @@ def test_each_preset_becomes_its_own_counterpart(kind):
     prs, slide = _slide()
     sp = _add(slide, kind, 0.3, 0.1)
     assert squircle_ify(prs) == 1
-    assert _geometry(sp) == _same(custgeom(30000, kind, 10000))
+    assert _geometry(sp) == _same(lookalike(kind, [30000, 10000]))
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -176,7 +176,7 @@ def test_an_untouched_shape_keeps_its_presets_default_sizes(kind):
     for gd in list(av):
         av.remove(gd)
     squircle_ify(prs)
-    assert _geometry(sp) == _same(custgeom(16667, kind))
+    assert _geometry(sp) == _same(lookalike(kind, list(PRESET_DEFAULTS[kind])))
 
 
 def test_a_flipped_and_rotated_shape_keeps_its_transform():
@@ -187,7 +187,7 @@ def test_a_flipped_and_rotated_shape_keeps_its_transform():
     before = etree.tostring(sp._element.spPr.xfrm)
     squircle_ify(prs)
     assert etree.tostring(sp._element.spPr.xfrm) == before
-    assert _geometry(sp) == _same(custgeom(30000, "round1Rect"))
+    assert _geometry(sp) == _same(lookalike("round1Rect", [30000]))
 
 
 def test_one_size_for_all_leaves_hard_corners_and_snips_alone():
@@ -205,15 +205,42 @@ def test_the_flowchart_box_becomes_a_squircle_of_the_same_size():
         MSO_SHAPE.FLOWCHART_ALTERNATE_PROCESS, Inches(1), Inches(1), Inches(3), Inches(2)
     )
     assert squircle_ify(prs) == 1
-    assert _geometry(sp) == _same(custgeom(16667))
+    assert _geometry(sp) == _same(lookalike("roundRect", [16667]))
 
 
 def test_set_squircle_follows_the_shape_unless_told_otherwise():
     _, slide = _slide()
     kept = set_squircle(_add(slide, "round2SameRect", 0.1, 0.2), 42000)
-    assert _geometry(kept) == _same(custgeom(42000, "round2SameRect", 20000))
+    assert _geometry(kept) == _same(custgeom(42000, "round2SameRect", 35714))
     told = set_squircle(_add(slide, "round2SameRect", 0.1, 0.2), 42000, "roundRect")
     assert _geometry(told) == _same(custgeom(42000))
+
+
+@pytest.mark.parametrize("kind", MIXED)
+def test_set_squircle_keeps_the_hard_corners_of_a_squircle(kind):
+    """A second call used to round every corner."""
+    _, slide = _slide()
+    sp = set_squircle(_add(slide, kind), 40000, kind, 12000 if kind in TWO_SIZES else None)
+    set_squircle(sp, 30000)
+    assert _geometry(sp) == _same(custgeom(30000, kind, 12000 if kind in TWO_SIZES else None))
+
+
+@pytest.mark.parametrize("size", [(300, 200), (200, 300)])
+@pytest.mark.parametrize("sizes", [(16667, 0), (10000, 25000), (44000, 30000), (30000, 44000)])
+@pytest.mark.parametrize("kind", KINDS)
+def test_conversion_leaves_the_text_box_where_it_was(kind, sizes, size):
+    """Also where the corner would have to exceed 50% to look the same."""
+    w, h = size
+    sizes = list(sizes[: len(PRESET_DEFAULTS[kind])])
+    root = etree.fromstring(lookalike(kind, sizes))
+    env = _guides(root, w, h)
+    r1, r2 = (min(w, h) * a / 100000 for a in (sizes * 2)[:2])
+    box = root.find(f"{A}rect")
+    want = _expected(kind, w, h, r1, r2)[1]
+    assert [env[box.get(k)] for k in "ltrb"] == pytest.approx(want, abs=0.01)
+    assert env["R"] == pytest.approx(min(r1 / LOOKALIKE, min(w, h) / 2), abs=0.01)
+    if kind == "snipRoundRect":
+        assert env["RB"] == pytest.approx(r2)
 
 
 # order of each preset's connection sites; a connector stores only the index

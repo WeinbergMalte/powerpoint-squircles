@@ -41,8 +41,8 @@ every size.
 **[weinbergmalte.github.io/powerpoint-squircles](https://weinbergmalte.github.io/powerpoint-squircles)**
 
 Pick a corner size and download a `.pptx`. The file holds a comparison slide:
-each squircle sits next to PowerPoint's own `roundRect` at the *same*
-adjustment value, at two aspect ratios, with a short explanation on the slide.
+each squircle sits next to PowerPoint's own `roundRect`, at the corner size that
+looks equally round, at two aspect ratios, with a short explanation on the slide.
 Both are drawn by your copy of PowerPoint, so you don't have to take a
 screenshot's word for the difference. Copy a squircle into your own deck and
 the handle comes along.
@@ -76,9 +76,9 @@ To install `squircle-ify` and use the other flags:
 
 ```bash
 uv tool install powerpoint-squircles
-squircle-ify deck.pptx                            # every rounded shape -> squircle (radius preserved)
-squircle-ify deck.pptx --corner 42 --all-rects   # everything, uniform 42% corners
-squircle-ify deck.pptx --layouts --masters        # reach into layouts and masters too
+squircle-ify deck.pptx                            # every rounded shape -> squircle, equally round
+squircle-ify deck.pptx --corner 42 --all-rects   # plain rectangles too, all corners at 42%
+squircle-ify template.potx --layouts --masters    # reach into layouts and masters too
 ```
 
 Each shape becomes the squircle with the same corners:
@@ -92,7 +92,9 @@ Each shape becomes the squircle with the same corners:
 | Snip and Round Single Corner | one, the snip and the hard corners stay |
 
 Rotation, flips and text boxes are untouched, connectors stay attached, and
-`--corner` leaves hard corners hard. Speech bubbles are not converted.
+`--corner` leaves hard corners hard. `--all-rects` leaves text boxes,
+placeholders and pictures alone. Speech bubbles are not converted. Templates
+(`.potx`) work like decks.
 
 Shapes inside groups are converted at any depth. Layouts and masters are only
 touched on request, since the placeholder frames on a master are usually plain
@@ -100,11 +102,13 @@ rectangles that should stay that way. They are always counted in the report,
 though: when a conversion seems to have done nothing, the rounded rectangles
 are usually sitting in the layouts.
 
-One thing to expect: a converted corner looks a little tighter than the one it
-replaces. At the same corner size a superellipse reaches further into the
-corner than a circle does (the overlay further down shows by how much). The
-converter keeps each shape's value and doesn't try to compensate. Pass
-`--corner` if you want them rounder.
+At the same corner size a superellipse reaches further into the corner than a
+circle does, so it looks tighter (the overlay further down shows by how much).
+The converter makes up for that: it divides each corner size by 0.56, and the
+result looks as round as the original. That works for corners up to 28%. Above
+that the squircle is at its maximum of 50% and comes out somewhat tighter. Pills,
+meaning corners of 45% or more, are left alone, because no squircle is that round.
+`--corner` converts them anyway.
 
 As a library (`uv add powerpoint-squircles`, or `pip install powerpoint-squircles`)
 it works on top of [python-pptx](https://github.com/scanny/python-pptx):

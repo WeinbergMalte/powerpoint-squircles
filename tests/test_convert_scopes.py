@@ -112,12 +112,12 @@ def test_converts_shapes_nested_two_groups_deep():
 
 def test_grouped_shapes_keep_their_own_radius():
     prs, slide = _blank()
-    _add_roundrect(slide, 0, adj=0.10)
-    _add_roundrect(slide, 1, adj=0.40)
+    _add_roundrect(slide, 0, adj=0.07)
+    _add_roundrect(slide, 1, adj=0.21)
     _group_last_two(slide)
 
     squircle_ify(prs)
-    assert _adj_values(slide.shapes._spTree) == {"val 10000", "val 40000"}
+    assert _adj_values(slide.shapes._spTree) == {"val 12500", "val 37500"}
 
 
 # ------------------------------------------------------ layouts / masters ---
