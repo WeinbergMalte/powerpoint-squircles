@@ -39,7 +39,7 @@ offsets, plus the text-rect inset `_ATR`, are reimplemented in:
 
 | where | why |
 |---|---|
-| `index.html` (JS) | the page must run with no build step and no dependencies |
+| `index.html` (JS, plus `LOOKALIKE`) | the page must run with no build step and no dependencies |
 | `assets/squircle_custgeom.xml` | the copy-pasteable primitive |
 | `assets/squircle_library.pptx` | a shipped deck bakes the path into its shapes |
 
@@ -69,6 +69,13 @@ reintroduce a route whose output the test suite can't see.
 - Corner size derives from `ss` (the shorter side) so the shape survives a
   non-uniform resize. That property is the headline feature: don't replace the
   guide formulas with baked coordinates.
+- **The converter matches looks, not numbers.** A squircle corner of size R looks
+  as round as a circle of `0.56·R` (`LOOKALIKE`, the best-fitting arc), so
+  `lookalike()` enlarges each corner by that factor and shrinks its text inset by
+  the same one, which keeps the text box exactly where it was. The inset guide of
+  a converted shape therefore differs from `_ATR`. Corners of 45% or more
+  (`PILL`) are skipped unless `--corner` is given: no squircle looks like a pill.
+  The web page and its deck draw their rounded rectangles at `0.56·R` too.
 - **One knob**: corner size. Exponent `n` and aspect ratio were both considered
   and deliberately rejected. Don't add parameters. The kinds with hard corners
   have a second corner size only where the PowerPoint preset they replace has one.

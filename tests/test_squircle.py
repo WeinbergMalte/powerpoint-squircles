@@ -54,12 +54,12 @@ def test_set_squircle_replaces_geometry():
     assert kids.index("custGeom") == kids.index("xfrm") + 1
 
 
-def test_squircle_ify_converts_roundrects_and_preserves_adj():
+def test_squircle_ify_converts_roundrects_to_the_size_that_looks_the_same():
     prs = _deck(MSO_SHAPE.ROUNDED_RECTANGLE, n=3, adj=0.25)
     assert squircle_ify(prs) == 3
     for sp in prs.slides[0].shapes:
         gd = sp._element.spPr.find(f"{{{NS}}}custGeom/{{{NS}}}avLst/{{{NS}}}gd")
-        assert gd.get("fmla") == "val 25000"
+        assert gd.get("fmla") == "val 44643"  # 25% / 0.56
 
 
 def test_squircle_ify_skips_plain_rects_by_default():
@@ -166,12 +166,12 @@ def test_squircle_ify_keeps_an_untouched_roundrects_default_radius():
 
     Its radius is then roundRect's own default, 16667 -- not ours. Falling back
     to 40000 once turned every untouched rounded rectangle into a far rounder
-    shape while the CLI promised to preserve each shape's radius.
+    shape while the CLI promised to preserve each shape's look.
     """
     prs = _deck(MSO_SHAPE.ROUNDED_RECTANGLE, n=1)
     assert squircle_ify(prs) == 1
     gd = prs.slides[0].shapes[0]._element.spPr.find(f"{{{NS}}}custGeom/{{{NS}}}avLst/{{{NS}}}gd")
-    assert gd.get("fmla") == "val 16667"
+    assert gd.get("fmla") == "val 29762"  # 16.667% / 0.56
 
 
 def test_pypi_readme_has_no_relative_links():

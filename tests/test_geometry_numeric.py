@@ -25,7 +25,7 @@ from _curves import (  # noqa: E402
     with_edges,
 )
 
-from powerpoint_squircles.geometry import _A2, _AM, _ATR  # noqa: E402
+from powerpoint_squircles.geometry import _A2, _AM, _ATR, LOOKALIKE  # noqa: E402
 
 CM = _AM / 1e5
 C2 = _A2 / 1e5
@@ -92,6 +92,7 @@ def test_best_circular_arc_is_still_an_order_of_magnitude_off():
     """
     r = best_fit_arc_radius(1.0)
     assert r == pytest.approx(0.562, abs=0.005)
+    assert r == pytest.approx(LOOKALIKE, abs=0.005)  # what the converter scales by
 
     pts = with_edges(*arc_corner(1.0, 3000, r), 1.0 - r, ne=400)[0]
     ratio = max_deviation_from_superellipse(pts) / max_deviation_from_superellipse(
@@ -113,6 +114,12 @@ def test_text_rect_inset_matches_roundrect_and_clears_the_curve():
     # and the inset corner really is inside the superellipse, not just inside
     # its 45 deg point: x^4 + y^4 < 1 in corner-local coordinates
     x = y = 1 - TR
+    assert x**4 + y**4 < 1
+
+
+def test_the_converters_smaller_inset_still_clears_the_curve():
+    """A lookalike corner is larger, so its inset is a smaller share of it."""
+    x = y = 1 - LOOKALIKE * TR
     assert x**4 + y**4 < 1
 
 

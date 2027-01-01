@@ -24,6 +24,10 @@ _A1, _A2, _AM = 43593, 68179, 84090
 # point is nearer the corner (0.15910*R) than the circle's.
 _ATR = 29289
 
+#: A circle of radius 0.56*R is the one closest to a squircle corner of size R,
+#: so this is the ratio at which the two look equally round.
+LOOKALIKE = 0.56
+
 DEFAULT_ADJ = 40000  # corner size: 1/1000 % of the shorter side (40%)
 MAX_ADJ = 50000
 
@@ -62,8 +66,9 @@ _HANDLES = {
 }
 
 # Text box: the guides that follow ``il`` (the first radius's inset), then the
-# box as (l, t, r, b). These are the presets' own formulas.
-_WIDER = [("ilB", f"*/ RB {_ATR} 100000"), ("d", "+- R 0 RB"), ("ix", "?: d il ilB")]
+# box as (l, t, r, b). The boxes are the presets' own.
+# ``ilB`` is the second radius's inset.
+_WIDER = [("d", "+- il 0 ilB"), ("ix", "?: d il ilB")]
 _TEXT = {
     "roundRect": ([("ir", "+- r 0 il"), ("ib", "+- b 0 il")], ("il", "il", "ir", "ib")),
     "round1Rect": ([("ir", "+- r 0 il")], ("l", "t", "ir", "b")),
@@ -181,12 +186,38 @@ def custgeom(adj: int = DEFAULT_ADJ, kind: str = "roundRect", adj2: int | None =
         values.append(defaults[1] if adj2 is None else adj2)
     elif adj2 is not None:
         raise ValueError(f"{kind} has only one corner size")
-    values = [max(0, min(int(v), MAX_ADJ)) for v in values]
+    return _render(kind, [max(0, min(int(v), MAX_ADJ)) for v in values])
+
+
+def lookalike(kind: str, sizes: list[int]) -> str:
+    """The squircle that looks as round as the preset with these corner sizes.
+
+    A squircle corner reaches further into the corner than a circle of the same
+    size, so each rounded one grows by ``1 / LOOKALIKE``, up to the maximum. The
+    text inset shrinks by the same factor, which leaves the text box exactly
+    where the preset had it. It still clears the curve: the smallest inset this
+    can give, 0.56 * 0.29289 = 0.16402, is more than the squircle's 0.15910.
+    """
+    values, insets = [], []
+    for i, size in enumerate(sizes):
+        snip = kind == "snipRoundRect" and i == 1
+        value = size if snip else min(round(size / LOOKALIKE), MAX_ADJ)
+        values.append(value)
+        insets.append(round(_ATR * size / value) if value else _ATR)
+    return _render(kind, values, insets)
+
+
+def _render(kind: str, values: list[int], insets: list[int] | None = None) -> str:
+    """The XML for corner sizes already in range; ``insets`` are per corner size."""
+    insets = insets or [_ATR] * len(values)
     names = ["adj"] if len(values) == 1 else ["adj1", "adj2"]
 
     guides = [g for name, s in zip(names, ("", "B")) for g in _radius_guides(name, s)]
     text_guides, (left, top, right, bottom) = _TEXT[kind]
-    guides += [("il", f"*/ R {_ATR} 100000"), *text_guides]
+    guides.append(("il", f"*/ R {insets[0]} 100000"))
+    if text_guides[0] == _WIDER[0]:
+        guides.append(("ilB", f"*/ RB {insets[1]} 100000"))
+    guides += text_guides
     sites = _SITES if len(values) == 1 else _SITES[::-1]
 
     def gds(pairs):

@@ -7,7 +7,7 @@ so they get their own heading.
 The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] - 2026-12-22
+## [0.2.0] - unreleased
 
 ### Added
 
@@ -16,9 +16,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rounded with one snipped. They are on a new slide in the generator's deck and
   in the library deck, each with its mirror image, and in Python as
   `custgeom(adj, kind, adj2)` and `set_squircle(shape, adj, kind, adj2)`.
+- `squircle-ify` accepts templates and shows (`.potx`, `.ppsx`, and their macro
+  variants), not just decks.
+- A preview image for links to the web page.
 
 ### Changed
 
+- `squircle-ify` makes each squircle look as round as the corner it replaces. It
+  used to copy the number, and at the same number a squircle looks tighter. Text
+  stays exactly where it was.
+- `squircle-ify` leaves pills alone (corners of 45% or more), because no squircle
+  is that round. `--corner` still converts them.
+- `--all-rects` converts only rectangles that were drawn as such. It used to
+  include text boxes, placeholders and pictures, which moved their text.
+- The web page and its deck compare the two shapes at equal roundness instead of
+  equal corner size.
 - `squircle-ify` converts those presets too, each to the squircle with the same
   corners, sizes, flips and rotation. It used to leave them alone. The
   flowchart's *Alternate Process* box becomes a squircle as well.
@@ -29,6 +41,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `set_squircle` rounded every corner of a shape that was already a squircle with
+  hard corners. It now keeps them.
+- Unreadable files, missing folders and failed saves end in an error message
+  instead of a traceback.
 - Squircles have connection sites, in the order of the preset they replace.
   Without them a connector had nothing on a converted shape to attach to.
 - The shape labelled 25% in the library deck was at 28.1%.

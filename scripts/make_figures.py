@@ -10,6 +10,8 @@ difference in *shape* (not just curvature) is visible.
 Both are written twice, ``*.png`` and ``*-dark.png``, on transparent
 backgrounds; ``README.md`` picks between them with ``<picture>``.
 
+``social.png`` -- the preview image for links to the web page.
+
 ``squircle_library.pptx`` -- the copy-paste deck. Only its geometry is
 rewritten, from ``custgeom()``; the hand-made layout and formatting survive.
 
@@ -40,6 +42,8 @@ from _curves import (  # noqa: E402
     superellipse_corner,
     with_edges,
 )
+
+from powerpoint_squircles.geometry import LOOKALIKE  # noqa: E402
 
 # palette: (arc/roundRect, this repo's fit, superellipse, ink, muted, area tint)
 LIGHT = ("#d62728", "#1f77b4", "#C08A1E", "#333333", "#8a8a8a", 0.10)
@@ -325,6 +329,34 @@ def curvature_figure(out: Path):
     return seam_dip, dev
 
 
+def social_figure(out: Path):
+    """The picture a link to the web page unfolds into: 1200 x 630, opaque.
+
+    Both shapes look equally round, as on the page itself.
+    """
+    w, h, size = 4.6, 2.9, 1.45
+    fig = plt.figure(figsize=(12, 6.3), facecolor="white")
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set(xlim=(0, 12), ylim=(0, 6.3))
+    ax.axis("off")
+    ax.text(
+        6, 5.3, "Squircles for PowerPoint", ha="center", va="center", fontsize=40, weight="bold"
+    )
+    for x, color, label, r, corner in (
+        (1.1, "#b9c0cb", "rounded rectangle", LOOKALIKE * size, arc_corner),
+        (6.3, "#1f6feb", "squircle", size, squircle_corner),
+    ):
+        # one corner, mirrored into all four
+        c = corner(r, 200)[0] + [w / 2 - r, h / 2 - r]
+        flip = c[::-1]
+        outline = np.vstack([c, flip * [1, -1], c * [-1, -1], flip * [-1, 1]])
+        ax.fill(outline[:, 0] + x + w / 2, outline[:, 1] + 2.95, color=color, lw=0)
+        ax.text(x + w / 2, 0.85, label, ha="center", va="center", fontsize=22, color="#4b5563")
+    fig.savefig(out, dpi=100)
+    plt.close(fig)
+    print(f"wrote {out}")
+
+
 def main():
     plt.rcParams["font.family"] = "DejaVu Sans"
     assets = Path(__file__).resolve().parents[1] / "assets"
@@ -335,6 +367,9 @@ def main():
         use_palette(palette)
         seam_dip, dev = curvature_figure(assets / f"curvature{suffix}.png")
         overlay_figure(assets / f"corner-overlay{suffix}.png")
+
+    use_palette(LIGHT)
+    social_figure(assets / "social.png")
 
     print(f"  two-Bezier seam dip             : {seam_dip:+.1f}%  (continuous)")
     print(f"  two-Bezier max deviation        : {dev:.6f}*R")

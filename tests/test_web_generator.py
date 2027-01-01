@@ -21,7 +21,7 @@ import zipfile
 import pytest
 from lxml import etree
 
-from powerpoint_squircles.geometry import DEFAULT_ADJ, KINDS, PRESET_DEFAULTS, custgeom
+from powerpoint_squircles.geometry import DEFAULT_ADJ, KINDS, LOOKALIKE, PRESET_DEFAULTS, custgeom
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 INDEX = REPO / "index.html"
@@ -206,8 +206,8 @@ def test_comparison_slide_pairs_each_squircle_with_powerpoints_own_roundrect(tmp
     """The slide's whole point is PowerPoint drawing both shapes itself.
 
     The grey shapes must be the `roundRect` *preset* -- not geometry we
-    supply -- and must carry the same adj, or the two corners are at different
-    radii and the comparison misleads.
+    supply -- at the size that looks as round as the squircle. At equal values
+    the squircle just looks like a smaller corner, and the curve goes unnoticed.
     """
     pptx = pytest.importorskip("pptx")
     from powerpoint_squircles.geometry import NS
@@ -235,9 +235,7 @@ fs.writeFileSync("out.pptx", Buffer.from(await zipStored(pptxParts(31000)).array
 
     for prst in roundrects:
         gd = prst.find(f"{{{NS}}}avLst/{{{NS}}}gd")
-        assert gd is not None and gd.get("fmla") == "val 31000", (
-            "roundRect adj must match the squircle's, or the radii differ"
-        )
+        assert gd is not None and gd.get("fmla") == f"val {31000 * LOOKALIKE:.0f}"
 
     # each squircle is paired with a roundRect of the same box size
     sizes = lambda els: sorted(  # noqa: E731
@@ -305,13 +303,8 @@ def test_svg_path_is_closed_and_within_bounds(tmp_path):
 
 
 @pytest.mark.parametrize("pct,expect", [(0, 0.0), (16.5, 21.78), (40, 52.8), (50, 66.0)])
-def test_preview_pairs_are_drawn_at_the_same_corner_radius(pct, expect, tmp_path):
-    """The squircle and the rounded rectangle beside it must share a radius.
-
-    The page's whole argument is "same corner size, different corner shape";
-    if the two previews drift apart the comparison silently becomes unfair.
-    Both read from cornerRadius() -- this checks nobody re-inlined one of them.
-    """
+def test_preview_pairs_look_equally_round(pct, expect, tmp_path):
+    """The grey preview is the circle closest to the squircle beside it."""
     out = _run_node(
         f"""
 document.getElementById("adj").value = "{pct}";
@@ -328,8 +321,17 @@ console.log(JSON.stringify({{
     got = json.loads(out)
     # the wide preview is 210x132, so the shorter side is 132
     assert got["pathR"] == pytest.approx(expect, abs=0.002)
-    assert got["rx"] == pytest.approx(got["pathR"], abs=0.002)
-    assert got["ry"] == pytest.approx(got["pathR"], abs=0.002)
+    assert got["rx"] == pytest.approx(got["pathR"] * LOOKALIKE, abs=0.002)
+    assert got["ry"] == got["rx"]
+
+
+def test_link_preview_image_exists():
+    """Crawlers need an absolute URL, so a wrong path would go unnoticed here."""
+    html = INDEX.read_text(encoding="utf-8")
+    base = re.search(r'property="og:url" content="([^"]+)"', html)[1]
+    image = re.search(r'property="og:image" content="([^"]+)"', html)[1]
+    assert image.startswith(base)
+    assert (REPO / image.removeprefix(base)).is_file()
 
 
 def test_page_is_self_contained():

@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Squircles for PowerPoint</title>
 <meta name="description" content="Generate a curvature-continuous (G2) squircle as a native, editable PowerPoint shape. No add-in, no macro, no build step.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Squircles for PowerPoint">
+<meta property="og:description" content="A squircle as a native, editable PowerPoint shape. No add-in, no macro.">
+<meta property="og:url" content="https://weinbergmalte.github.io/powerpoint-squircles/">
+<meta property="og:image" content="https://weinbergmalte.github.io/powerpoint-squircles/assets/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A rounded rectangle next to a squircle">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   /* Theme follows the OS unless [data-theme] pins it. `color-scheme` drives
      light-dark() below, and also themes the native range input for free.
@@ -216,7 +225,8 @@
     <input type="range" id="adj" min="0" max="50" step="0.5" value="40"
            aria-describedby="adj-hint">
     <p class="hint" id="adj-hint">
-      The only setting. Everything else scales like any other PowerPoint shape.
+      The only setting. The grey shapes follow along at the corner size that looks
+      equally round, so what differs is the curve. Everything else scales like any other PowerPoint shape.
     </p>
   </div>
 
@@ -274,6 +284,10 @@
 const A1 = 43593, A2 = 68179, AM = 84090;
 const ATR = 29289;  // text-rect inset, roundRect's own 1-cos(pi/4)
 const MAX_ADJ = 50000;
+/* The circle closest to a squircle corner of size R has radius 0.56*R, so the
+   rounded rectangles drawn for comparison use that: equally round to the eye,
+   and only the curve differs. */
+const LOOKALIKE = 0.56;
 
 const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
@@ -281,7 +295,7 @@ const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
    and second adjustment, "h" is hard, "s" is snipped by the second. Named after
    the PowerPoint preset each one stands in for, whose handles, text box and
    connection sites it keeps. See geometry.py for the reasoning. */
-const WIDER = [["ilB", `*/ RB ${ATR} 100000`], ["d", "+- R 0 RB"], ["ix", "?: d il ilB"]];
+const WIDER = [["ilB", `*/ RB ${ATR} 100000`], ["d", "+- il 0 ilB"], ["ix", "?: d il ilB"]];
 const KINDS = {
   roundRect: {
     corners: "1111", handles: [["R", "t"]],
@@ -392,8 +406,7 @@ function custGeom(adj, withNs, kind = "roundRect", adj2 = 0) {
 }
 
 /** Corner radius in px for a w x h box -- the same `ss`-relative rule the
- *  DrawingML guides use. Shared by the squircle path and the plain rounded
- *  rectangle drawn beside it, so the comparison is always at equal radius. */
+ *  DrawingML guides use, for the squircle and the rounded rectangle alike. */
 function cornerRadius(w, h, adj) {
   return Math.min(w, h) * Math.max(0, Math.min(adj, MAX_ADJ)) / 100000;
 }
@@ -507,10 +520,8 @@ function shapeSp(id, name, x, y, cx, cy, geom, fillHex, flipH = false) {
 
 /** PowerPoint's own rounded rectangle preset.
  *
- *  roundRect derives its radius as R = ss * adj / 100000 -- the same rule the
- *  squircle's guides use -- so one adj value puts both corners at an identical
- *  radius. That equality is what makes the side-by-side honest, and it means
- *  PowerPoint itself draws the comparison rather than us drawing both. */
+ *  Using the preset means PowerPoint itself draws the comparison rather than
+ *  us drawing both. */
 function roundRectGeom(adj) {
   const a = Math.max(0, Math.min(Math.round(adj), MAX_ADJ));
   return `<a:prstGeom prst="roundRect"><a:avLst>` +
@@ -540,7 +551,8 @@ function textSp(id, name, x, y, cx, cy, paras, align = "l") {
 /** The comparison slide: both shapes at both aspect ratios, drawn by
  *  PowerPoint itself, with enough text that the file explains itself. */
 function slideShapes(adj) {
-  const pct = (adj / 1000).toFixed(adj % 1000 ? 1 : 0);
+  const pct = (v) => String(Math.round(v / 100) / 10);
+  const arc = Math.round(adj * LOOKALIKE);
   const X0 = 905256, SQ = 1828800, WIDE = 2743200, H = 1828800;
   const GAP_IN = 274320, GAP_OUT = 685800;
   const SHAPES_Y = 2331720;
@@ -560,7 +572,8 @@ function slideShapes(adj) {
     { t: "Squircle vs. PowerPoint's rounded rectangle", sz: 2400, b: true },
   ]]));
   out.push(textSp(id++, "Subtitle", X0, 1051560, SPAN, 350520, [[
-    { t: `Both corners are ${pct}% of the shorter side: same corner size, different curvature.`,
+    { t: `Equally round to the eye: the squircle's corners take up ${pct(adj)}% of the shorter `
+       + `side, the rounded rectangle's ${pct(arc)}%.`,
       sz: 1400, color: MUTED_HEX },
   ]]));
 
@@ -570,7 +583,7 @@ function slideShapes(adj) {
       id++,
       isSquircle ? "Squircle" : "Rounded rectangle",
       x, SHAPES_Y, w, H,
-      isSquircle ? custGeom(adj, false) : roundRectGeom(adj),
+      isSquircle ? custGeom(adj, false) : roundRectGeom(arc),
       isSquircle ? SQUIRCLE_HEX : ROUNDRECT_HEX,
     ));
     out.push(textSp(
@@ -587,7 +600,7 @@ function slideShapes(adj) {
   out.push(textSp(id++, "Notes", X0, 5029200, SPAN, 1371600, [
     [{ t: "Copy any squircle into your deck. Drag the yellow diamond to change the corner "
        + "size. Stretch it and the corners keep their shape.", sz: 1200, color: INK_HEX }],
-    [{ t: "The grey shapes are PowerPoint's own roundRect at the same adjustment value. "
+    [{ t: "The grey shapes are PowerPoint's own roundRect, at the corner size closest to the squircle's. "
        + "Your copy of PowerPoint draws both, so you can check the difference yourself.",
        sz: 1200, color: MUTED_HEX }],
     [{ t: "github.com/WeinbergMalte/powerpoint-squircles", sz: 1100, color: MUTED_HEX }],
@@ -823,7 +836,7 @@ function render() {
   for (const [w, h, pathId, rectId] of PREVIEWS) {
     $(pathId).setAttribute("d", svgPath(w, h, adj));
     // SVG's own rounded rect *is* the circular-arc corner we're contrasting with
-    const r = cornerRadius(w, h, adj);
+    const r = cornerRadius(w, h, adj * LOOKALIKE);
     $(rectId).setAttribute("rx", r);
     $(rectId).setAttribute("ry", r);
   }
